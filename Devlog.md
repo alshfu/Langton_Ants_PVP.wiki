@@ -5,6 +5,61 @@
 
 ---
 
+## Аудит — 4 баг-фикса
+**Дата:** 2026-05-26  
+**Коммит:** `95a2e06`
+
+Полный тест-аудит проекта: тесты, TypeScript, build, ручной code review всех модулей.
+
+### Найдено и исправлено
+
+**Bug 1 — Critical: vitest.config.ts setupFiles удалены**  
+В Stage 3 Day 1 строчка `setupFiles: ['./src/test-setup.ts']` была случайно удалена.
+Полифил `localStorage.clear()` для jsdom не подключался.
+Результат: 6/28 тестов в `storage.test.ts` падали с `localStorage.clear is not a function`.  
+Фикс: восстановлена строка `setupFiles`.
+
+**Bug 2 — Major: snapshotsRef init запускался в теле render-функции**  
+```typescript
+// БЫЛО (side-effect в render):
+const snapshotsRef = useRef(null);
+if (!snapshotsRef.current) {
+  import('@lib/simSnapshot').then(...) // ← запускается на каждый render!
+}
+
+// СТАЛО (один раз в useEffect):
+useEffect(() => {
+  import('@lib/simSnapshot').then(({ SnapshotHistory }) => {
+    if (!snapshotsRef.current) snapshotsRef.current = new SnapshotHistory(50, 100);
+  });
+}, []);
+```
+В React StrictMode (двойной вызов render) создавались лишние экземпляры `SnapshotHistory`.
+
+**Bug 3 — Major: onStepBack не сбрасывал event-счётчики**  
+После step back `counters.current` содержал события из тиков которых «больше нет».
+Stats panel показывала stale данные (deaths/captures/etc от удалённого будущего).  
+Фикс: `resetCounters()` + обнуление `liveStats.totals` при каждом `onStepBack`.
+
+**Bug 4 — Minor: parsedCustom falsy coercion в TransportBar**  
+`parseInt('0', 10) || 100 = 100` — ввод «0» давал 100 вместо 1 (Math.max(1,0)=1).  
+Фикс: `isNaN(parsed) ? 100 : parsed` вместо `parsed || 100`.
+
+### Что проверялось
+
+| Проверка | Результат |
+|----------|-----------|
+| Vitest 28 тестов | 22/28 → **28/28** ✓ после фикса |
+| TypeScript `--noEmit` | 0 ошибок |
+| Vite production build | ✓ 85.9 KB / gzip 25.4 KB |
+| Code review engine.ts | Детерминизм подтверждён, rng не используется в цикле |
+| Code review simSnapshot.ts | Логика restore корректна |
+| Code review LangtonField.tsx | forwardRef deps корректны, RAF cleanup присутствует |
+| Code review SandboxScreen.tsx | Race condition найдена и устранена (Bug 2, 3) |
+| Code review TransportBar.tsx | parsedCustom bug найден и устранён (Bug 4) |
+
+---
+
 ## Stage 3 Day 1 — Детерминированный движок, Step Back, HP-флаги
 **Дата:** 2026-05-26  
 **Коммит:** `a32018b`
