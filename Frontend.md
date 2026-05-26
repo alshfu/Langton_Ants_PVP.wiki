@@ -279,17 +279,19 @@ export const translations = {
 
 ```bash
 cd langton-arena-web
-npm run test        # vitest + jsdom, 65 тестов
+npm run test        # vitest + jsdom, 82 теста
 ```
 
 Тесты:
 - `src/core/langton/engine.test.ts` — детерминизм, HP, damage cap (6 тестов)
 - `src/core/langton/engine-stage2.test.ts` — GC, unlimited, HP-флаги (9 тестов)
-- `src/lib/spawnPatterns.test.ts` — детерминированная генерация координат (5 тестов)
+- `src/core/langton/engine-stage5.test.ts` — mutation conditions (6 тестов)
+- `src/core/langton/engine-stage6.test.ts` — reserve mode, determinism (5 тестов)
+- `src/lib/spawnPatterns.test.ts` — детерминированная генерация координат (10 тестов)
 - `src/lib/storage.test.ts` — localStorage с fallback (6 тестов)
-- `src/lib/computeHighlights.test.ts` — 5 highlight-алгоритмов (20 тестов)
-- `src/lib/computeMatchResult.test.ts` — 5 win conditions (216 строк)
-- `src/core/langton/engine-stage5.test.ts` — mutation conditions (188 строк)
+- `src/lib/computeHighlights.test.ts` — 5 highlight-алгоритмов (15 тестов)
+- `src/lib/computeMatchResult.test.ts` — 5 win conditions (13 тестов)
+- `src/lib/deployValidation.test.ts` — canDeploy 3 правила (12 тестов)
 
 ---
 
@@ -307,6 +309,7 @@ npm run test        # vitest + jsdom, 65 тестов
 - [`API-EventsTab`](./API-EventsTab) — лента событий, EventCard, ring buffer
 - [`API-HeatmapLegend`](./API-HeatmapLegend) — HeatmapLegend overlay, HighlightCard
 - [`API-computeHighlights`](./API-computeHighlights) — 5 highlight-алгоритмов
+- [`API-deployValidation`](./API-deployValidation) — canDeploy, 3 правила (anywhere/own_territory/near_alive)
 - [`API-heatmapColors`](./API-heatmapColors) — цветовые палитры для heatmap overlay
 - [`API-computeMatchResult`](./API-computeMatchResult) — 5 win conditions, MatchResult
 - [`API-MutationsTab`](./API-MutationsTab) — MutationsTab UI + MatchBanner overlay

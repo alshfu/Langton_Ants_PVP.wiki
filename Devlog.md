@@ -5,6 +5,66 @@
 
 ---
 
+## Stage 6 — Reserve Mode + Deploy System
+**Дата:** 2026-05-27  
+**Коммит:** `ddcef37`  
+**Деплой:** https://alshfu.github.io/Langton_Ants_PVP/  
+**Тесты:** 82/82 ✅ | **E2E:** 99 PASS / 0 FAIL
+
+### Что сделано
+
+**Reserve Mode (`engine.ts`)**
+
+Новая механика рождения: вместо появления на поле, новорождённый муравей уходит в **мешок** (reserve bag) через callback.
+
+```ts
+birthConfig: {
+  enabled: true, reserveMode: true,
+  onReserve: (ant) => bag.push(ant),  // engine-agnostic callback
+}
+```
+
+Engine вызывает `onReserve(newAnt)` вместо `ants.push(newAnt)`. Мешок живёт в UI (`reserveRef` в SandboxScreen). Полностью детерминированно — callback синхронный.
+
+**Deploy System (`deployValidation.ts`)**
+
+Чистая функция `canDeploy(x, y, playerIdx, sim, cfg)` с 3 правилами:
+
+| Правило | Условие |
+|---------|---------|
+| `anywhere` | Любая свободная клетка |
+| `own_territory` | Только свои захваченные клетки |
+| `near_alive` | Чебышёв ≤ R от живого своего муравья (с torus) |
+
+Клик на canvas в deploy-режиме → валидация → FIFO из мешка → муравей на поле.
+
+**Новые LogEventTypes**
+
+- `reserve_in` — муравей рождён в мешок
+- `deploy` — муравей выпущен из мешка на поле
+
+**Новые поля состояния**
+
+- `SandboxConfig`: `reserveMode`, `deployRule`, `deployRadius`
+- `PlayerLiveStats`: `reserve` (количество в мешке)
+- `SandboxRuntimeState`: `deployMode` (активен ли режим выпуска)
+
+**Тесты**
+
+| Файл | Кол-во | Что |
+|------|--------|-----|
+| `engine-stage6.test.ts` | 5 | reserveMode off/on, events.reserved, valid Ant props, детерминизм |
+| `deployValidation.test.ts` | 12 | bounds, occupancy, 3 правила, torus |
+
+**Все пресеты** обновлены новыми полями (`reserveMode: false`, `deployRule: "anywhere"`, `deployRadius: 3`).
+
+### Техническое
+
+- Восстановлены три критических конфига (4-й раз): `vitest.config.ts` setupFiles, `vite.config.ts` base, `presets.ts` BASE_URL
+- Сборка: 92 модуля, 257KB gzip
+
+---
+
 ## Stage 5 — Мутации, Win Conditions, MatchBanner, 6 новых пресетов
 **Дата:** 2026-05-27  
 **Коммит:** `9e99914`  

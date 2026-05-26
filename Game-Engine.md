@@ -240,10 +240,66 @@ export interface LogEvent {
 
 ---
 
+## Stage 6 — Reserve Mode + Deploy System
+
+### Reserve Mode (`BirthConfig.reserveMode`)
+
+Новорождённые муравьи могут идти в **мешок** вместо поля.
+Это позволяет игроку вручную расставлять их в выбранные клетки.
+
+```ts
+birthConfig: {
+  enabled: true, minNeighbors: 2, cooldownTicks: 5,
+  reserveMode: true,
+  onReserve: (ant) => bag.push(ant),  // UI-callback
+}
+```
+
+Engine **не знает о UI** — он вызывает `onReserve(newAnt)` вместо `ants.push(newAnt)`.
+Мешок хранится на уровне `SandboxScreen` в `reserveRef`.
+
+### Deploy (`canDeploy`)
+
+Выпуск муравья из мешка на поле:
+
+```ts
+import { canDeploy } from '@lib/deployValidation';
+
+const v = canDeploy(x, y, playerIdx, sim, { deployRule, deployRadius });
+if (v.ok) {
+  const ant = bag.shift()!;
+  ant.x = x; ant.y = y;
+  sim.ants.push(ant);
+}
+```
+
+Три правила расстановки:
+
+| deployRule | Условие |
+|-----------|---------|
+| `anywhere` | Любая свободная клетка |
+| `own_territory` | Только свои клетки |
+| `near_alive` | Чебышёв ≤ R от живого своего муравья |
+
+### Новые LogEventTypes
+
+| Тип | Когда |
+|-----|-------|
+| `reserve_in` | Муравей рождён в мешок (не на поле) |
+| `deploy` | Муравей выпущен из мешка на поле |
+
+### Детерминизм
+
+Reserve mode не нарушает детерминизм: `onReserve` — чистый callback,
+engine вызывает его синхронно в той же последовательности что и `ants.push`.
+
+---
+
 ## Связанные страницы
 
 - [`API: engine.ts`](./API-engine) — полная документация интерфейсов и функций
 - [`API: simSnapshot.ts`](./API-simSnapshot) — snapshot / restore / SnapshotHistory
+- [`API-deployValidation`](./API-deployValidation) — canDeploy, 3 правила, тесты
 - [`API-EventsTab`](./API-EventsTab) — лента событий, EventCard
 - [`API-heatmapColors`](./API-heatmapColors) — палитры для heatmap overlay
 - [`API-HeatmapLegend`](./API-HeatmapLegend) — HeatmapLegend + HighlightCard

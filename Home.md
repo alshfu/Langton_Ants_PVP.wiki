@@ -81,6 +81,12 @@
 | [[API-computeMatchResult]] | `lib/computeMatchResult.ts` | 5 win conditions + `describeWinProgress`; `MatchResult`, `WinCondition` |
 | [[API-MutationsTab]] | `screens/sandbox/MutationsTab.tsx` + `MatchBanner.tsx` | Вкладка 🧬 Mutations + overlay победителя |
 
+### Stage 6 — Reserve Mode + Deploy System
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-deployValidation]] | `lib/deployValidation.ts` | `canDeploy` — 3 правила (anywhere/own_territory/near_alive), чистая функция |
+
 ---
 
 ## 📓 Журнал изменений
