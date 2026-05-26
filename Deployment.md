@@ -2,6 +2,59 @@
 
 ---
 
+## 🌐 Frontend — GitHub Pages (действующий деплой)
+
+**URL:** https://alshfu.github.io/Langton_Ants_PVP/  
+**Ветка:** `gh-pages`  
+**Репозиторий:** https://github.com/alshfu/Langton_Ants_PVP (public)
+
+Фронтенд `langton-arena-web` собран Vite и задеплоен на GitHub Pages.
+Бэкенд пока не задеплоен — приложение работает в **Sandbox-режиме** (без сервера).
+
+### Как сделать новый деплой вручную
+
+```bash
+cd langton-arena-web
+
+# 1. Сборка с правильным base path
+GITHUB_ACTIONS=true npm run build
+
+# 2. Переключиться на gh-pages ветку
+git checkout gh-pages
+
+# 3. Скопировать сборку
+cp -r dist/. .
+
+# 4. Закоммитить и запушить
+git add index.html favicon.svg assets/ presets/ .nojekyll
+git commit -m "deploy: <описание>"
+git push origin gh-pages
+
+# 5. Вернуться на main
+git checkout main
+```
+
+Обычно GitHub Pages публикует обновление за **1–2 минуты**.
+
+### GitHub Actions (автоматический деплой)
+
+Workflow `.github/workflows/deploy.yml` настроен, но пока не работает из-за billing-лока аккаунта. Как только лок снят — каждый `push` в `main` будет автоматически:
+1. Запускать тесты (46 шт.)
+2. Собирать `vite build`
+3. Деплоить через `actions/deploy-pages`
+
+### vite.config.ts — base path
+
+```ts
+// Base path переключается автоматически:
+base: process.env.GITHUB_ACTIONS ? '/Langton_Ants_PVP/' : '/',
+```
+
+- Локально (`npm run dev`) → `base: '/'` — всё работает как раньше
+- На GitHub Pages → `base: '/Langton_Ants_PVP/'` — ассеты и пресеты грузятся по правильному пути
+
+---
+
 ## Локальная разработка (Docker Compose)
 
 ```bash

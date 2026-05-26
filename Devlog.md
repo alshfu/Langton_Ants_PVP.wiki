@@ -5,6 +5,64 @@
 
 ---
 
+## GitHub Pages — первый публичный деплой
+**Дата:** 2026-05-26  
+**Коммит:** `ed0821f`  
+**URL:** https://alshfu.github.io/Langton_Ants_PVP/
+
+### Что сделано
+
+Развёрнут фронтенд (`langton-arena-web`) на **GitHub Pages**.
+
+**Репозиторий** переведён из private в **public** — GitHub Actions бесплатны
+для публичных репозиториев.
+
+**Изменения в коде:**
+
+`vite.config.ts` — добавлен `base` под GitHub Pages:
+```ts
+base: process.env.GITHUB_ACTIONS ? '/Langton_Ants_PVP/' : '/',
+```
+При локальной разработке (`npm run dev`) — `base: '/'`, без изменений.
+
+`src/state/presets.ts` — пути fetch исправлены на `import.meta.env.BASE_URL`:
+```ts
+// Было (абсолютный путь — ломался на GH Pages):
+fetch('/presets/index.json')
+
+// Стало (Vite подставляет base автоматически):
+fetch(`${import.meta.env.BASE_URL}presets/index.json`)
+```
+
+**GitHub Actions workflow** (`.github/workflows/deploy.yml`):
+- Триггер: push в `main` с изменениями в `langton-arena-web/`
+- Шаги: `npm ci` → `npm run test` (46 тестов) → `vite build` → deploy
+- Пока заблокирован billing-локом аккаунта; используется ручной деплой через `gh-pages`-ветку
+
+**Ручной деплой** (workaround пока Actions заблокированы):
+```bash
+cd langton-arena-web
+GITHUB_ACTIONS=true npm run build
+
+git checkout gh-pages
+cp -r dist/. .
+git add index.html favicon.svg assets/ presets/ .nojekyll
+git commit -m "deploy: ..."
+git push origin gh-pages
+git checkout main
+```
+
+### Итог
+
+| Параметр | Значение |
+|----------|---------|
+| URL | https://alshfu.github.io/Langton_Ants_PVP/ |
+| Hosting | GitHub Pages (ветка `gh-pages`) |
+| Размер сборки | ~242 KB (gzip ~75 KB) |
+| Видимость репо | Public |
+
+---
+
 ## Stage 4 — Events, Heatmaps, Highlights + E2E Audit v3.0
 **Дата:** 2026-05-26  
 **Коммит:** `29c03dd`
