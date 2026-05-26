@@ -5,7 +5,7 @@
 
 ---
 
-## 📚 Содержание
+## 📚 Архитектура и руководства
 
 | Страница | Описание |
 |----------|----------|
@@ -20,6 +20,45 @@
 | [[Replay System]] | Формат реплеев, воспроизведение |
 | [[Deployment]] | Docker Compose, Kubernetes |
 | [[Contributing]] | Как участвовать в разработке |
+
+---
+
+## 🔬 API Reference — Frontend
+
+### Движок и физика
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-engine]] | `core/langton/engine.ts` | `Ant`, `SimState`, `BirthConfig`, `makeLangtonState`, `stepLangton` |
+
+### Контракт состояния
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-state]] | `core/contract/state.ts` | `AppState`, `SandboxConfig`, `PlayerLiveStats`, `SandboxLiveStats`, все типы |
+
+### Рендеринг и визуал
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-antShapes]] | `components/antShapes.ts` | 10 процедурных форм Canvas: `drawShape`, `ShapeId` |
+| [[API-skins]] | `core/shared/skins.ts` | Реестр `KENNEY_SKINS`, интерфейс `CreatureSkin` |
+| [[API-spriteLoader]] | `lib/spriteLoader.ts` | `getSprite`, `skinIdForPlayer`, `_clearSpriteCache` |
+
+### Утилиты
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-spawnPatterns]] | `lib/spawnPatterns.ts` | `generateAnts`, `clampAntsToField`, 5 паттернов |
+| [[API-storage]] | `lib/storage.ts` | `load`, `save`, `remove`, `debounceSave` — versioned localStorage |
+
+---
+
+## 📓 Журнал изменений
+
+| Страница | Описание |
+|----------|----------|
+| [[Devlog]] | Хронологический девлог всех обновлений и доработок |
 
 ---
 

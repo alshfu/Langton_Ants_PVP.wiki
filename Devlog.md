@@ -1,0 +1,99 @@
+# Devlog — Langton Arena
+
+Хронологический журнал изменений, улучшений и доработок.
+Новые записи — **вверху**.
+
+---
+
+## Stage 2 — Ant Shapes, Skins, Unlimited Mode, GC, Live Stats
+**Дата:** 2026-05-26  
+**Коммит:** `81f9117`  
+**Тикет/ветка:** `main`
+
+### Что сделано
+
+**Движок (`engine.ts`)**
+- Добавлено поле `BirthConfig.unlimited?: boolean` — если `true`, снимается per-player лимит муравьёв; глобальный cap = `w × h − 1` (весь grid минус одна клетка).
+- Реализован GC мёртвых муравьёв: каждые 200 тиков массив `sim.ants` фильтруется от `dead === true`. Без этого массив рос безгранично при включённом рождении.
+- 3 новых теста в `engine-stage2.test.ts`: GC срабатывает на тике 200, unlimited превышает `maxAntsPerPlayer`, global cap не пробивается.
+
+**Рендеринг**
+- `antShapes.ts` — 10 процедурных форм на Canvas: `circle`, `triangle`, `diamond`, `hexagon`, `square`, `star`, `cross`, `pentagon`, `octagon`, `ring`. Главная функция: `drawShape(ctx, shape, cx, cy, r, color)`.
+- `skins.ts` — реестр 10 существ из Kenney CC0 пака: cat, dog, spider, panda, mole, termite, human, capybara, dinosaur, pony.
+- `spriteLoader.ts` — кэширующий загрузчик PNG (`public/skins/kenney/{id}.png`). Graceful fallback на shape при 404/network. Предупреждение в консоль один раз. SSR-safe (`window` guard).
+
+**Контракт / State**
+- `SandboxConfig` расширен: `+unlimitedAnts: boolean`, `+showCellState: boolean`, `+skinPack: 'shape' | 'kenney'`.
+- Новые интерфейсы: `PlayerLiveStats` (alive/born/lost/captures/kills/territoryPct/cellsOwned) и `SandboxLiveStats` (tick, perPlayer, territoryHistory ringbuffer 200 точек, totals).
+- `SandboxRuntimeState.liveStats` переведён с inline-типа на `SandboxLiveStats`.
+- `defaultState.ts` дополнен дефолтами для всех новых полей.
+
+**Тесты:** 24/24 ✓
+
+---
+
+## fix: localStorage polyfill для jsdom
+**Дата:** 2026-05-25  
+**Коммит:** `32a5dd2`
+
+### Проблема
+В vitest jsdom окружении `localStorage.clear()` не была доступна в `beforeEach` тестов `storage.test.ts`. Ошибка: `localStorage.clear is not a function`.
+
+### Решение
+- Создан `src/test-setup.ts` с полифилом: объект с полной реализацией Storage API поверх `Record<string, string>`.
+- `vitest.config.ts` — добавлен `setupFiles: ['./src/test-setup.ts']`.
+
+**Тесты:** 21/21 ✓
+
+---
+
+## Stage 1 — Sandbox Tabs + Presets System + Tests
+**Дата:** 2026-05-25  
+**Коммит:** `41a085f`
+
+### Что сделано
+
+**SandboxScreen**
+- Разбит на 9 вкладок: `AntsTab`, `BirthTab`, `CombatTab`, `FieldTab`, `PlayersTab`, `PresetsTab`, `TabStrip`, `TransportBar`, `VisualTab`.
+- Общие типы вынесены в `_shared.tsx`.
+
+**Presets**
+- 7 built-in пресетов в `public/presets/*.json`: `birth-showcase`, `chaos-eight`, `four-corners`, `lone-wolf`, `two-player-faceoff`, `wild-storm`, `index`.
+- `src/state/presets.ts` — параллельная загрузка с manifest через `Promise.all`.
+- `scripts/build-presets.mjs` — генератор `index.json`.
+- `scripts/smoke-test-presets.mjs` — smoke-тест структуры JSON.
+
+**Утилиты**
+- `src/lib/spawnPatterns.ts` — детерминированная генерация позиций: radial, corner, cluster, center, random, manual. `clampAntsToField` при изменении размера поля.
+- `src/lib/storage.ts` — versioned localStorage wrapper с in-memory fallback. `debounceSave` для частых записей.
+- `src/state/defaultState.ts` — полные дефолты SandboxConfig + SandboxRuntimeState.
+
+**Тесты:** engine 18/18, storage 6/6 — итого 21/21 ✓
+
+---
+
+## chore: улучшение .gitignore
+**Дата:** 2026-05-25 (начало сессии)  
+**Коммит:** `c873303`
+
+- Добавлены паттерны: `.idea/`, `.DS_Store`, `dist/`, `build/`, `.env`, `*.env.local`.
+- Удалён `.idea/` из git-индекса (`git rm -r --cached`).
+- `.DS_Store` удалён из трека.
+
+---
+
+## Инициализация проекта
+**Дата:** до 2026-05-25  
+**Коммит:** `69c11dc`
+
+- Создана структура монорепозитория: `langton-arena-web/`, `langton-arena-backend/`, `ux-prototype/`.
+- Backend: pnpm workspace с 5 микросервисами (api-gateway, ws-gateway, matchmaker, game-worker, stats-collector).
+- Core: `@langton/core` — shared engine, codec, protocol schema.
+- Frontend: Vite + React 18 + TypeScript, базовая навигация, I18n (10 языков), Theme system.
+- Движок: `engine.ts` (Stage 1 — базовая физика), `prng.ts` (mulberry32), `rules.ts` (LA_DIRS).
+- Инфраструктура: Docker Compose, k8s yaml, ClickHouse schema, PostgreSQL migrations, Prometheus/Grafana.
+- `.editorconfig`, `README.md` (root), `README.md` (web), `README.md` (backend).
+
+---
+
+_Журнал ведётся с 2026-05-25. Более ранние изменения — в `git log`._
