@@ -5,6 +5,39 @@
 
 ---
 
+## Stage 2 Day 2 — LiveStatsContext, StatsTab, computeStats
+**Дата:** 2026-05-26  
+**Коммит:** `be387f8`
+
+### Что сделано
+
+**`LiveStatsContext.tsx`** (`src/state/`)
+- Отдельный React контекст для live-статистики. Намеренно вне `AppState` — обновляется каждые 5 тиков без перерисовки всего дерева.
+- `LiveStatsProvider` — оборачивает `SandboxScreen`.
+- `useLiveStats()` — хук для подписчиков. Safe fallback (нулевые stats) если контекст не подключён.
+
+**`computeStats.ts`** (`src/lib/`)
+- `computeCellCountsByOwner(sim)` — `Uint32Array[256]`, O(w×h), без Map для скорости на горячем пути.
+- `computeAliveAntsByOwner(sim)` — `Map<owner, count>`, O(|ants|).
+
+**`StatsTab.tsx`** (`src/screens/sandbox/`)
+- Totals секция: Births / Deaths / Captures / Clashes / Hybrids / Wilds с цветовым кодированием.
+- Per-player карточки: territory bar (анимированная полоска цветом игрока), + 6 мини-метрик: terr%, alive, cells, born, lost, kills.
+- History: счётчик samples (chart — Day 3).
+- Idle-заглушка пока симуляция не запущена.
+
+**`SandboxScreen.tsx`** — интеграция:
+- `counters` в `useRef` — накапливают события без re-render'ов.
+- `onEvents` — полный подсчёт captures/deaths/kills/births/hybrids/wilds.
+- `onTick` — sample каждые 5 тиков → territory% + ringbuffer 200 точек → `setLiveStats`.
+- `resetCounters` при `switchToEdit` и reset.
+
+**`TabStrip`** — добавлена вкладка `stats` (📊) между Ants и Field.
+
+**Тесты:** 24/24 ✓
+
+---
+
 ## Stage 2 — Ant Shapes, Skins, Unlimited Mode, GC, Live Stats
 **Дата:** 2026-05-26  
 **Коммит:** `81f9117`  

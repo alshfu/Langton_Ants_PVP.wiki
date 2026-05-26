@@ -51,6 +51,14 @@
 |----------|------|----------|
 | [[API-spawnPatterns]] | `lib/spawnPatterns.ts` | `generateAnts`, `clampAntsToField`, 5 паттернов |
 | [[API-storage]] | `lib/storage.ts` | `load`, `save`, `remove`, `debounceSave` — versioned localStorage |
+| [[API-computeStats]] | `lib/computeStats.ts` | `computeCellCountsByOwner`, `computeAliveAntsByOwner` |
+
+### Статистика и UI
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-LiveStatsContext]] | `state/LiveStatsContext.tsx` | `LiveStatsProvider`, `useLiveStats` — отдельный контекст live-stats |
+| [[API-StatsTab]] | `screens/sandbox/StatsTab.tsx` | Вкладка 📊 Stats: totals, per-player карточки, history |
 
 ---
 
