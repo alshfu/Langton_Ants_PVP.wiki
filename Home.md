@@ -74,6 +74,13 @@
 | [[API-computeHighlights]] | `lib/computeHighlights.ts` | 5 алгоритмов: longest_streak, peak_territory, biggest_fight, first_death, most_kills_clash |
 | [[API-heatmapColors]] | `lib/heatmapColors.ts` | Цветовые палитры deaths/captures/contested; `heatmapColor`, `heatmapLegendStops` |
 
+### Stage 5 — Mutations, Win Conditions, Match Result
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-computeMatchResult]] | `lib/computeMatchResult.ts` | 5 win conditions + `describeWinProgress`; `MatchResult`, `WinCondition` |
+| [[API-MutationsTab]] | `screens/sandbox/MutationsTab.tsx` + `MatchBanner.tsx` | Вкладка 🧬 Mutations + overlay победителя |
+
 ---
 
 ## 📓 Журнал изменений

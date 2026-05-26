@@ -203,6 +203,43 @@ export interface LogEvent {
 
 ---
 
+## Stage 5 — Mutations + Win Conditions
+
+### Mutation System
+
+Три детерминированных условия превращения новорождённого муравья в мутанта.
+Проверяются в конце фазы **Рождение**, приоритет: `halo > mirror > path`.
+
+```ts
+// ant.mutant = true → LogEvent { type: 'mutant' }
+// ant.straightTicks — инкрементируется без урона, сбрасывается при damage
+```
+
+| Условие | Триггер | Конфиг |
+|---------|---------|--------|
+| **Halo** | ≥ N собственных клеток среди 8 соседей клетки рождения | `haloMinNeighbors: 4..8` |
+| **Mirror** | Родитель движется по оси (dir % 2 === 0) + враг в радиусе R | `mirrorRadius: 1..4` |
+| **Path** | Родитель без урона ≥ N тиков подряд (`ant.straightTicks`) | `pathStraightTicks: 3..30` |
+
+Мастер-переключатель `MutationConfig.enabled` — если `false`, мутации отключены полностью.
+
+### Win Conditions
+
+Победа проверяется в `computeMatchResult()` каждый тик:
+
+| Kind | Победитель |
+|------|-----------|
+| `none` | Никогда |
+| `time` | Через N тиков — лидер по territory% |
+| `first_mutant` | Первый игрок родивший мутанта |
+| `n_mutants_total` | Первый набравший N мутантов суммарно |
+| `n_mutants_single` | Первый с N живых мутантов одновременно |
+| `survival` | Последний выживший (остальные `alive === 0`) |
+
+При завершении — `MatchResult.finished = true` → `MatchBanner` поверх canvas.
+
+---
+
 ## Связанные страницы
 
 - [`API: engine.ts`](./API-engine) — полная документация интерфейсов и функций
@@ -211,4 +248,6 @@ export interface LogEvent {
 - [`API-heatmapColors`](./API-heatmapColors) — палитры для heatmap overlay
 - [`API-HeatmapLegend`](./API-HeatmapLegend) — HeatmapLegend + HighlightCard
 - [`API-computeHighlights`](./API-computeHighlights) — 5 highlight-алгоритмов
+- [`API-computeMatchResult`](./API-computeMatchResult) — win conditions + MatchResult
+- [`API-MutationsTab`](./API-MutationsTab) — MutationsTab UI + MatchBanner
 - [`Frontend`](./Frontend) — LangtonField, TransportBar, SandboxScreen

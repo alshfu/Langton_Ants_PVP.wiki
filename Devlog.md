@@ -5,6 +5,91 @@
 
 ---
 
+## Stage 5 — Мутации, Win Conditions, MatchBanner, 6 новых пресетов
+**Дата:** 2026-05-27  
+**Коммит:** `9e99914`  
+**Деплой:** https://alshfu.github.io/Langton_Ants_PVP/
+
+### Что сделано
+
+**Система мутаций (`engine.ts` + `MutationConfig`)**
+
+Три детерминированных условия превращения новорождённого муравья в **мутанта**:
+
+| Условие | Триггер |
+|---------|---------|
+| `halo` | ≥ N собственных клеток среди 8 соседей клетки рождения |
+| `mirror` | Родитель движется строго по оси (N/S/E/W) |
+| `path` | Родитель не получал урон ≥ N тиков подряд (`ant.straightTicks`) |
+
+Приоритет: `halo > mirror > path`. Мутант помечается флагом `ant.mutant = true`,
+генерирует событие `LogEventType: 'mutant'`. Конфигурируется в `MutationsTab`.
+
+**Win Conditions (`computeMatchResult.ts`)**
+
+5 вариантов завершения матча — чистые функции, вызываются из `onTick`:
+
+| Kind | Условие победы |
+|------|---------------|
+| `none` | Матч никогда не завершается |
+| `time` | Истекло N тиков → победитель по максимуму территории |
+| `first_mutant` | Первый игрок родивший мутанта |
+| `n_mutants_total` | Суммарно N мутантов у одного игрока |
+| `n_mutants_single` | N живых мутантов одновременно у одного игрока |
+
+Плюс `describeWinProgress()` — live-индикатор прогресса для `MutationsTab`.
+
+**`MatchResult` в `SandboxLiveStats`:**
+```ts
+interface MatchResult {
+  finished: boolean;
+  winner?: string;       // playerId
+  winnerName?: string;
+  reason: string;
+  finishedAtTick: number;
+  bannerVisible: boolean;
+}
+```
+
+**`MatchBanner.tsx`** — overlay поверх canvas когда `match.finished`:
+- Имя победителя (или «Draw») с цветовым акцентом
+- Причина победы + tick
+- Кнопки **Continue watching** и **New match**
+
+**`MutationsTab.tsx`** — 🧬 10-й таб Sandbox:
+- Три toggle-группы (halo / mirror / path) с порогами
+- Win condition selector (dropdown)
+- Live progress bar текущего условия победы
+
+**6 новых пресетов:**
+- `halo-garden` — условия для halo-мутаций
+- `mirror-twin` — зеркальные игроки, mirror mutations
+- `path-marathon` — длинные маршруты, path mutations
+- `quadrant-mandala` — 4 игрока по квадрантам
+- `snowflake` — симметричный паттерн
+- `chaos-vs-order` — хаотичный vs структурированный
+
+**`scripts/build-presets.mjs`** — скрипт генерации пресетов из шаблонов  
+**`scripts/smoke-test-mutations.mjs`** — smoke-тест мутаций
+
+### Фиксы (recurring)
+- `vitest.config.ts`: setupFiles восстановлен (3-й раз)
+- `vite.config.ts`: base path для GH Pages восстановлен (3-й раз)
+- `presets.ts`: BASE_URL восстановлен (3-й раз)
+
+### E2E на продакшн (https://alshfu.github.io/Langton_Ants_PVP/)
+
+| Проверка | Результат |
+|----------|-----------|
+| Vitest | **65/65** ✅ |
+| TypeScript `--noEmit` | 0 ошибок ✅ |
+| E2E v3.0 на **живом сайте** | **99 PASS / 0 FAIL / 1 WARN** ✅ |
+| React console warnings | 0 ✅ |
+| FPS стресс-тест | 120 fps ✅ |
+| JS Heap | 11 MB ✅ |
+
+---
+
 ## GitHub Pages — первый публичный деплой
 **Дата:** 2026-05-26  
 **Коммит:** `ed0821f`  

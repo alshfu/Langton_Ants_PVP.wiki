@@ -68,19 +68,20 @@ src/
 
 ## SandboxScreen — вкладки
 
-Разбит на **9 вкладок** (`src/screens/sandbox/`):
+Разбит на **10 вкладок** (`src/screens/sandbox/`):
 
 | Файл | Вкладка | Назначение |
 |------|---------|-----------|
 | `PlayersTab.tsx` | 👥 Players | Игроки, цвета, правила |
 | `AntsTab.tsx` | 🐜 Ants | Список муравьёв, параметры |
-| `StatsTab.tsx` | 📊 Stats | Live-статистика, TerritoryChart, Sparkline, **Highlights** |
-| `EventsTab.tsx` + `EventCard.tsx` | 📋 Events | **Stage 4**: лента событий с фильтром и step-back |
+| `StatsTab.tsx` | 📊 Stats | Live-статистика, TerritoryChart, Sparkline, Highlights |
+| `EventsTab.tsx` + `EventCard.tsx` | 📋 Events | Лента событий с фильтром и step-back |
 | `FieldTab.tsx` | ⬜ Field | Размер поля, сетка, trail |
 | `CombatTab.tsx` | ⚔️ Combat | HP-флаги, damageCapEnabled |
 | `BirthTab.tsx` | ✚ Birth | Рождение, unlimited, лимиты |
-| `VisualTab.tsx` | ✨ Visual | Скины, формы, цвет фона, **heatmap mode** |
-| `PresetsTab.tsx` | ★ Presets | Built-in пресеты, загрузка |
+| `MutationsTab.tsx` | 🧬 Mutations | **Stage 5**: mutation conditions + win condition + live progress |
+| `VisualTab.tsx` | ✨ Visual | Скины, формы, цвет фона, heatmap mode |
+| `PresetsTab.tsx` | ★ Presets | Built-in пресеты (13 шт.), загрузка |
 | `TransportBar.tsx` | — | Нижняя панель управления (вне вкладок) |
 
 ---
@@ -278,7 +279,7 @@ export const translations = {
 
 ```bash
 cd langton-arena-web
-npm run test        # vitest + jsdom, 46 тестов
+npm run test        # vitest + jsdom, 65 тестов
 ```
 
 Тесты:
@@ -287,6 +288,8 @@ npm run test        # vitest + jsdom, 46 тестов
 - `src/lib/spawnPatterns.test.ts` — детерминированная генерация координат (5 тестов)
 - `src/lib/storage.test.ts` — localStorage с fallback (6 тестов)
 - `src/lib/computeHighlights.test.ts` — 5 highlight-алгоритмов (20 тестов)
+- `src/lib/computeMatchResult.test.ts` — 5 win conditions (216 строк)
+- `src/core/langton/engine-stage5.test.ts` — mutation conditions (188 строк)
 
 ---
 
@@ -305,3 +308,5 @@ npm run test        # vitest + jsdom, 46 тестов
 - [`API-HeatmapLegend`](./API-HeatmapLegend) — HeatmapLegend overlay, HighlightCard
 - [`API-computeHighlights`](./API-computeHighlights) — 5 highlight-алгоритмов
 - [`API-heatmapColors`](./API-heatmapColors) — цветовые палитры для heatmap overlay
+- [`API-computeMatchResult`](./API-computeMatchResult) — 5 win conditions, MatchResult
+- [`API-MutationsTab`](./API-MutationsTab) — MutationsTab UI + MatchBanner overlay
