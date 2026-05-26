@@ -58,7 +58,9 @@
 | Страница | Файл | Описание |
 |----------|------|----------|
 | [[API-LiveStatsContext]] | `state/LiveStatsContext.tsx` | `LiveStatsProvider`, `useLiveStats` — отдельный контекст live-stats |
-| [[API-StatsTab]] | `screens/sandbox/StatsTab.tsx` | Вкладка 📊 Stats: totals, per-player карточки, history |
+| [[API-StatsTab]] | `screens/sandbox/StatsTab.tsx` | Вкладка 📊 Stats: totals, per-player карточки, sparkline |
+| [[API-TerritoryChart]] | `components/TerritoryChart.tsx` | Stacked area chart 288×140, canvas-based |
+| [[API-Sparkline]] | `components/Sparkline.tsx` | Мини-линия истории территории в per-player карточке |
 
 ---
 

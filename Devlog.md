@@ -5,6 +5,38 @@
 
 ---
 
+## Stage 2 Day 3 — TerritoryChart, Sparkline, StatsTab финал
+**Дата:** 2026-05-26  
+**Коммит:** `87c9a0b`
+
+### Что сделано
+
+**`TerritoryChart.tsx`** (`src/components/`)
+- Stacked area chart 288×140, canvas-based, DPR-aware (Retina).
+- Перерисовывается через `useEffect` по `history.length` — без rAF.
+- Y-ось: метки 0/50/100%, горизонтальные gridlines на 25/50/75%.
+- X-ось: первый/последний тик. Пустое состояние: placeholder-текст.
+
+**`Sparkline.tsx`** (`src/components/`)
+- Мини-линия 300×28 для истории территории в per-player карточках.
+- Авто-масштаб по max, заливка под линией (`color + '22'`).
+- Placeholder при `values.length < 2`.
+
+**`StatsTab.tsx`** — финальная интеграция (День 3):
+- Секция `Territory over time` — `TerritoryChart` с полной историей.
+- Per-player карточки — `Sparkline` с историей конкретного игрока.
+- `playerInfo` вычисляется через `useMemo`.
+
+**`scripts/smoke-test-stage2.mjs`:**
+- 6 пресетов × 100 тиков — 6/6 PASS
+- Unlimited stress: 500 тиков, ~95ms
+- GC integrity: мёртвые не накапливаются
+- Large sim: 1000 тиков, ~72ms
+
+**Тесты:** 24/24 ✓ | Bundle: 82 КБ gzip 24 КБ | Typecheck: 0 ошибок
+
+---
+
 ## Stage 2 Day 2 — LiveStatsContext, StatsTab, computeStats
 **Дата:** 2026-05-26  
 **Коммит:** `be387f8`
