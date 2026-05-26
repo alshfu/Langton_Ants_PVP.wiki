@@ -59,9 +59,18 @@
 | Страница | Файл | Описание |
 |----------|------|----------|
 | [[API-LiveStatsContext]] | `state/LiveStatsContext.tsx` | `LiveStatsProvider`, `useLiveStats` — отдельный контекст live-stats |
-| [[API-StatsTab]] | `screens/sandbox/StatsTab.tsx` | Вкладка 📊 Stats: totals, per-player карточки, sparkline |
+| [[API-StatsTab]] | `screens/sandbox/StatsTab.tsx` | Вкладка 📊 Stats: totals, per-player карточки, sparkline, highlights |
 | [[API-TerritoryChart]] | `components/TerritoryChart.tsx` | Stacked area chart 288×140, canvas-based |
 | [[API-Sparkline]] | `components/Sparkline.tsx` | Мини-линия истории территории в per-player карточке |
+
+### Stage 4 — Events, Heatmaps, Highlights
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-EventsTab]] | `screens/sandbox/EventsTab.tsx` + `EventCard.tsx` | Вкладка 📋 Events: ring buffer событий, фильтр, step-back по клику |
+| [[API-HeatmapLegend]] | `components/HeatmapLegend.tsx` + `HighlightCard.tsx` | Легенда heatmap overlay + карточка highlight в StatsTab |
+| [[API-computeHighlights]] | `lib/computeHighlights.ts` | 5 алгоритмов: longest_streak, peak_territory, biggest_fight, first_death, most_kills_clash |
+| [[API-heatmapColors]] | `lib/heatmapColors.ts` | Цветовые палитры deaths/captures/contested; `heatmapColor`, `heatmapLegendStops` |
 
 ---
 

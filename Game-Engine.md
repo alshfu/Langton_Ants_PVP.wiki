@@ -152,8 +152,63 @@ fieldRef.current?.restoreSnapshot(nearest);
 
 ---
 
+---
+
+## Stage 4 — Events, Heatmaps, Highlights
+
+### Event Log (LogEvent)
+
+Каждый тик `stepLangton` возвращает `StepEvents`. `SandboxScreen` преобразует их в
+`LogEvent[]` и накапливает в **ring buffer** (max 500):
+
+```ts
+export interface LogEvent {
+  id: number;         // Глобальный счётчик (React key)
+  tick: number;
+  type: LogEventType; // 'capture' | 'clash' | 'death' | 'birth' | 'hybrid' | 'wild'
+  x: number; y: number;
+  ownerIdx: number;   // 255 = wild
+  meta?: Record<string, number | string | boolean>;
+}
+```
+
+Отображается в **EventsTab** с фильтром по типу и step-back-навигацией.
+
+### Heatmaps
+
+Три независимых `Uint32Array` накапливают данные за всю симуляцию:
+
+| Слой | Когда инкрементируется | Палитра |
+|------|----------------------|---------|
+| `deaths` | событие `death` | чёрный → красный → жёлтый |
+| `captures` | событие `capture` | синий → зелёный |
+| `contested` | событие `clash` | фиолетовый → оранжевый → белый |
+
+Выбор режима (`off / deaths / captures / contested`) — в **VisualTab**.
+Легенда отображается компонентом `HeatmapLegend` поверх canvas.
+
+### Highlights
+
+5 «ярких моментов» пересчитываются раз в 50 тиков в `onTick`:
+
+| Highlight | Алгоритм |
+|-----------|---------|
+| `longest_streak` | Макс. промежуток между deaths |
+| `peak_territory` | Макс. % территории одного игрока |
+| `biggest_fight` | Клетка с max clash-событий (contested heatmap) |
+| `first_death` | Первое событие `death` |
+| `most_kills_clash` | Группа смертей в одном tick+cell |
+
+Клик на `HighlightCard` → step back до `highlight.tickStart`.
+
+---
+
 ## Связанные страницы
 
 - [`API: engine.ts`](./API-engine) — полная документация интерфейсов и функций
 - [`API: simSnapshot.ts`](./API-simSnapshot) — snapshot / restore / SnapshotHistory
+- [`API-EventsTab`](./API-EventsTab) — лента событий, EventCard
+- [`API-heatmapColors`](./API-heatmapColors) — палитры для heatmap overlay
+- [`API-HeatmapLegend`](./API-HeatmapLegend) — HeatmapLegend + HighlightCard
+- [`API-computeHighlights`](./API-computeHighlights) — 5 highlight-алгоритмов
 - [`Frontend`](./Frontend) — LangtonField, TransportBar, SandboxScreen

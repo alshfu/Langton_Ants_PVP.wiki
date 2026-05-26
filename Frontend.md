@@ -28,8 +28,8 @@ src/
 ├── theme/                ← Темизация
 ├── i18n/                 ← Локализация
 ├── router/               ← Роутинг
-├── components/           ← LangtonField, TerritoryChart, Sparkline, antShapes
-└── lib/                  ← Утилиты (simSnapshot, computeStats, spriteLoader, storage, spawnPatterns)
+├── components/           ← LangtonField, TerritoryChart, Sparkline, antShapes, HeatmapLegend
+└── lib/                  ← Утилиты (simSnapshot, computeStats, computeHighlights, heatmapColors, spriteLoader, storage, spawnPatterns)
 ```
 
 ### Алиасы путей (vite.config.ts)
@@ -68,19 +68,20 @@ src/
 
 ## SandboxScreen — вкладки
 
-Разбит на 9 вкладок (`src/screens/sandbox/`):
+Разбит на **9 вкладок** (`src/screens/sandbox/`):
 
 | Файл | Вкладка | Назначение |
 |------|---------|-----------|
-| `AntsTab.tsx` | 🐜 Ants | Список муравьёв, параметры |
-| `BirthTab.tsx` | 🥚 Birth | Рождение, unlimited, лимиты |
-| `CombatTab.tsx` | ⚔️ Combat | HP-флаги, damageCapEnabled |
-| `FieldTab.tsx` | 🗺️ Field | Размер поля, сетка, trail |
 | `PlayersTab.tsx` | 👥 Players | Игроки, цвета, правила |
-| `PresetsTab.tsx` | 📦 Presets | Built-in пресеты, загрузка |
-| `StatsTab.tsx` | 📊 Stats | Live-статистика, TerritoryChart, Sparkline |
+| `AntsTab.tsx` | 🐜 Ants | Список муравьёв, параметры |
+| `StatsTab.tsx` | 📊 Stats | Live-статистика, TerritoryChart, Sparkline, **Highlights** |
+| `EventsTab.tsx` + `EventCard.tsx` | 📋 Events | **Stage 4**: лента событий с фильтром и step-back |
+| `FieldTab.tsx` | ⬜ Field | Размер поля, сетка, trail |
+| `CombatTab.tsx` | ⚔️ Combat | HP-флаги, damageCapEnabled |
+| `BirthTab.tsx` | ✚ Birth | Рождение, unlimited, лимиты |
+| `VisualTab.tsx` | ✨ Visual | Скины, формы, цвет фона, **heatmap mode** |
+| `PresetsTab.tsx` | ★ Presets | Built-in пресеты, загрузка |
 | `TransportBar.tsx` | — | Нижняя панель управления (вне вкладок) |
-| `VisualTab.tsx` | 🎨 Visual | Скины, формы, цвет фона |
 
 ---
 
@@ -277,14 +278,15 @@ export const translations = {
 
 ```bash
 cd langton-arena-web
-npm run test        # vitest + jsdom, 24 теста
+npm run test        # vitest + jsdom, 46 тестов
 ```
 
 Тесты:
-- `src/core/langton/engine.test.ts` — детерминизм, HP, damage cap
-- `src/core/langton/engine-stage2.test.ts` — GC, unlimited, HP-флаги (Stage 3)
-- `src/lib/spawnPatterns.test.ts` — детерминированная генерация координат
-- `src/lib/storage.test.ts` — localStorage с fallback
+- `src/core/langton/engine.test.ts` — детерминизм, HP, damage cap (6 тестов)
+- `src/core/langton/engine-stage2.test.ts` — GC, unlimited, HP-флаги (9 тестов)
+- `src/lib/spawnPatterns.test.ts` — детерминированная генерация координат (5 тестов)
+- `src/lib/storage.test.ts` — localStorage с fallback (6 тестов)
+- `src/lib/computeHighlights.test.ts` — 5 highlight-алгоритмов (20 тестов)
 
 ---
 
@@ -299,3 +301,7 @@ npm run test        # vitest + jsdom, 24 теста
 - [`API-spriteLoader`](./API-spriteLoader) — загрузка PNG спрайтов
 - [`API-computeStats`](./API-computeStats) — computeCellCountsByOwner, computeAliveAntsByOwner
 - [`API-LiveStatsContext`](./API-LiveStatsContext) — React-контекст live-статистики
+- [`API-EventsTab`](./API-EventsTab) — лента событий, EventCard, ring buffer
+- [`API-HeatmapLegend`](./API-HeatmapLegend) — HeatmapLegend overlay, HighlightCard
+- [`API-computeHighlights`](./API-computeHighlights) — 5 highlight-алгоритмов
+- [`API-heatmapColors`](./API-heatmapColors) — цветовые палитры для heatmap overlay

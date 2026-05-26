@@ -5,6 +5,90 @@
 
 ---
 
+## Stage 4 — Events, Heatmaps, Highlights + E2E Audit v3.0
+**Дата:** 2026-05-26  
+**Коммит:** `29c03dd`
+
+### Что сделано
+
+**Лента событий (`LogEvent`)**
+
+Каждый тик `stepLangton` возвращает `StepEvents`. `SandboxScreen` преобразует их в
+`LogEvent[]` и накапливает в ring buffer (max 500 событий):
+
+```ts
+type LogEventType = 'capture' | 'clash' | 'death' | 'birth' | 'hybrid' | 'wild';
+
+interface LogEvent {
+  id: number;        // global counter (React key)
+  tick: number;
+  type: LogEventType;
+  x: number; y: number;
+  ownerIdx: number;  // 255 = wild
+  meta?: Record<string, number | string | boolean>;
+}
+```
+
+**`EventsTab.tsx` + `EventCard.tsx`** — 9-я вкладка Sandbox «📋 Events»:
+- 6 фильтр-чипов (по умолчанию `capture` выключен — слишком часто)
+- Reverse-chronological лента с прокруткой (maxHeight 500px)
+- Клик на карточку → `onJumpTo(tick)` → `onStepBack` до этого момента
+- Предупреждение при заполнении ring buffer (≥500 событий)
+
+**Три heatmap-слоя**
+
+Три независимых `Uint32Array(w*h)` накапливают за всю симуляцию:
+- `deaths` — где погибали муравьи (палитра: чёрный → красный → жёлтый)
+- `captures` — где захватывались клетки (палитра: синий → зелёный)
+- `contested` — где были столкновения (палитра: фиолетовый → оранжевый → белый)
+
+Переключение в `VisualTab` (`select`: off / deaths / captures / contested).
+`HeatmapLegend` компонент отображается поверх canvas — цветовая шкала + max значение.
+
+**5 Highlights (`computeHighlights.ts`)**
+
+Пересчитываются раз в 50 тиков, сохраняются в `liveStats.highlights`:
+
+| Highlight | Алгоритм |
+|-----------|---------|
+| `longest_streak` | Макс. промежуток между событиями `death` |
+| `peak_territory` | Макс. % territory одного игрока (из `territoryHistory`) |
+| `biggest_fight` | Клетка с max `contested` значением в heatmap |
+| `first_death` | Первое `death` событие (кэш `firstDeathRef`) |
+| `most_kills_clash` | Группа deaths в одном `tick|x|y` с max размером |
+
+`HighlightCard` в `StatsTab` — кликабельные карточки со step-back навигацией.
+
+**E2E Audit v3.0** (`scripts/e2e-audit.mjs`):
+- CLI-флаги: `AUDIT_HEADED`, `AUDIT_STRICT`, `AUDIT_ONLY`, `AUDIT_BASE`
+- Артефакты: `/tmp/audit-report.json` + `/tmp/audit-report.md` + PNG скриншоты
+- Секционное измерение времени
+- Новые секции: `events`, `heatmaps`, `highlights`
+- Хелперы: `loadPreset`, `runFor`, `pauseIfRunning`, `testSlidersAndToggles`
+- Результат: **99 PASS / 0 FAIL / 1 WARN** ✅
+
+**`scripts/smoke-test-determinism.mjs`** — smoke-тест детерминизма движка.
+
+### Фиксы
+
+- `vitest.config.ts`: восстановлен `setupFiles` (localStorage полифил)
+- `TabStrip.tsx`: `border:'none'` + `borderLeft` → explicit borderTop/Right/Bottom/Left
+- `EventCard.tsx`: аналогичный фикс React style warning
+- `PresetsTab.tsx`: `borderColor` в event handlers → `border: \`1px solid ...\``
+
+### Итог Stage 4
+
+| Проверка | Результат |
+|----------|-----------|
+| Vitest | **46/46** ✅ |
+| TypeScript `--noEmit` | 0 ошибок ✅ |
+| E2E Audit v3.0 | **99 PASS / 0 FAIL / 1 WARN** ✅ |
+| React console warnings | 0 ✅ |
+| JS Heap в стресс-тесте | 14 MB ✅ |
+| FPS в стресс-тесте (×8 speed) | 120 fps ✅ |
+
+---
+
 ## Аудит — 4 баг-фикса
 **Дата:** 2026-05-26  
 **Коммит:** `95a2e06`
