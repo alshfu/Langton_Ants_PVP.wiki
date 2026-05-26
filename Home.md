@@ -52,6 +52,7 @@
 | [[API-spawnPatterns]] | `lib/spawnPatterns.ts` | `generateAnts`, `clampAntsToField`, 5 паттернов |
 | [[API-storage]] | `lib/storage.ts` | `load`, `save`, `remove`, `debounceSave` — versioned localStorage |
 | [[API-computeStats]] | `lib/computeStats.ts` | `computeCellCountsByOwner`, `computeAliveAntsByOwner` |
+| [[API-simSnapshot]] | `lib/simSnapshot.ts` | `snapshot`, `restore`, `SnapshotHistory` — step back механика |
 
 ### Статистика и UI
 

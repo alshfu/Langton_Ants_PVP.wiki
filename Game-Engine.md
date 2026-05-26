@@ -1,6 +1,7 @@
 # Game Engine
 
-Ядро игры — детерминированная симуляция клеточного автомата Лэнгтона с поддержкой нескольких игроков, захвата территории и HP.
+Ядро игры — детерминированная симуляция клеточного автомата Лэнгтона с поддержкой
+нескольких игроков, захвата территории, HP и рождения муравьёв.
 
 **Расположение:**
 - `langton-arena-backend/core/src/langton/` — канонический источник
@@ -16,52 +17,26 @@
 3. Если **чёрная** → повернуть налево, покрасить в белый, шагнуть вперёд
 
 В Langton Arena расширено:
-- Несколько наборов правил (Classic, Spiral, Chaos, …)
+- Произвольные строковые правила (`'RL'`, `'LLRR'`, `'RLLR'`, …) — каждый символ соответствует одному состоянию клетки
 - Клетки окрашиваются в цвет владельца
-- Захват клетки противника → уменьшение его HP
+- Захват клетки противника → столкновение → HP
 
 ---
 
-## stepLangton()
+## Фазы одного тика (`stepLangton`)
 
-Главная функция симуляции — вызывается каждые 100 мс (10 TPS):
-
-```ts
-// engine.ts
-export function stepLangton(sim: SimState): SimEvent[] {
-  const events: SimEvent[] = []
-
-  for (const ant of sim.ants) {
-    if (!ant.alive) continue
-
-    const cell = sim.grid[ant.y][ant.x]
-    const rule = RULES[ant.ruleSet]
-
-    // 1. Повернуть
-    ant.dir = rule.turn(ant.dir, cell.color)
-
-    // 2. Покрасить клетку
-    if (cell.owner !== ant.owner) {
-      events.push({ type: 'capture', by: ant.owner, from: cell.owner, x: ant.x, y: ant.y })
-      applyDamage(sim, cell.owner)
-    }
-    cell.color = rule.nextColor(cell.color)
-    cell.owner = ant.owner
-
-    // 3. Шагнуть вперёд
-    ant.x = wrap(ant.x + DIR_DX[ant.dir], sim.width)
-    ant.y = wrap(ant.y + DIR_DY[ant.dir], sim.height)
-  }
-
-  return events
-}
+```
+1. Движение   — каждый живой муравей: повернуть → покрасить → шагнуть
+2. Коллизии   — группы ≥2 разных игроков в одной клетке → damage (если hpEnabled)
+3. Рождение   — если birthConfig.enabled: детерминированный spawn
+4. GC         — каждые 200 тиков: удалить мёртвых из sim.ants
 ```
 
 ---
 
 ## PRNG — Seeded Random
 
-Никогда не используется `Math.random()`. Вместо него — mulberry32:
+Используется только для **инициализации**. Начиная со **Stage 3** — не задействован в основном цикле.
 
 ```ts
 // prng.ts
@@ -75,45 +50,52 @@ export function mulberry32(seed: number) {
 }
 ```
 
-Seed матча хранится в PostgreSQL → одинаковый seed + одинаковые входы = битовой идентичный результат.
+Seed матча хранится в PostgreSQL → одинаковое начальное состояние = одинаковый ход симуляции.
 
 ---
 
-## Рождение муравьёв (birth.ts)
+## Полностью детерминированный алгоритм рождения (Stage 3)
 
-```ts
-export function spawnAnts(sim: SimState, players: Player[]): void {
-  const rng = mulberry32(sim.seed)
-  for (const player of players) {
-    sim.ants.push({
-      owner:   player.id,
-      x:       Math.floor(rng() * sim.width),
-      y:       Math.floor(rng() * sim.height),
-      dir:     Math.floor(rng() * 4),   // N/E/S/W
-      ruleSet: player.selectedRule,
-      alive:   true,
-      hp:      INITIAL_HP,
-    })
-  }
-}
+До Stage 3 использовался PRNG для: выбора родителя, свободной клетки, решения wild/hybrid.
+Начиная со Stage 3 — всё детерминировано по состоянию симуляции:
+
+### Выбор родителя
+Муравей с **максимальным** числом собственных клеток среди 8 соседей.  
+Tiebreaker: наименьший `id` (строковое сравнение) → стабильность между запусками.
+
+### Клетка рождения
+Первая свободная по **часовой стрелке** начиная с севера:
+
 ```
+N(0,-1) → NE(1,-1) → E(1,0) → SE(1,1) → S(0,1) → SW(-1,1) → W(-1,0) → NW(-1,-1)
+```
+
+Если все 8 заняты — рождение пропускается.
+
+### Wild-муравей
+**Условие:** 5+ разных `owner`-значений среди 8 соседей клетки рождения.  
+Правило: `cyclicShift(rule, tick % rule.length)` — сдвиг на tick позиций влево.  
+`'RLR'.cyclicShift(1)` → `'LRR'`
+
+### Hybrid-муравей
+**Условие:** ближайший (Чебышёв ≤ 2) вражеский муравей.  
+Tiebreaker: наименьший `id`. Правило: `mixRules(parent.rule, other.rule)` (≤ 6 символов).  
+**Приоритет:** Wild > Hybrid.
+
+### Направление новорождённого
+Наследует `dir` родителя (не рандомизируется).
 
 ---
 
-## Наборы правил (rules.ts)
+## HP-флаги (Stage 3)
 
-```ts
-export const RULES: Record<string, AntRule> = {
-  classic: {
-    turn:      (dir, color) => color === 0 ? turnRight(dir) : turnLeft(dir),
-    nextColor: (color)      => color === 0 ? 1 : 0,
-  },
-  spiral: { ... },
-  chaos:  { ... },
-}
-```
+| Флаг | Тип | Дефолт | Описание |
+|------|-----|--------|----------|
+| `hpEnabled` | `boolean` | `true` | Если `false` — коллизии фиксируются, но HP не меняется |
+| `damageCapEnabled` | `boolean` | `true` | Если `false` — урон накопительный: n врагов = −n HP |
 
-Каждый игрок выбирает набор правил в лобби → влияет на паттерн движения.
+**Обзорный режим** (`hpEnabled = false`): муравьи бессмертны, клетки всё равно захватываются.
+Полезно для демонстрации паттернов без игровой механики.
 
 ---
 
@@ -121,19 +103,57 @@ export const RULES: Record<string, AntRule> = {
 
 | Гарантия | Реализация |
 |----------|-----------|
-| Нет `Math.random()` | Используется mulberry32 |
+| Нет `Math.random()` | `mulberry32` только при init, не в цикле |
 | Нет float-арифметики | Только целые числа в логике |
-| Один и тот же порядок | Муравьи обходятся по стабильному индексу |
-| Одинаковый seed | Хранится в БД, передаётся клиенту |
+| Стабильный порядок обработки | Владельцы сортируются по id перед рождением |
+| Детерминированный выбор родителя | Max соседей + min id |
+| Детерминированная клетка рождения | Часовая стрелка |
+| Детерминированный wild | 5+ owner'ов в соседях |
+| Детерминированный hybrid | Ближайший враг |
 
-Проверяется тестом:
-```ts
-// tests/unit/core/engine.test.ts
-it('same seed + same inputs = identical output', () => {
-  const sim1 = createSim(SEED)
-  const sim2 = createSim(SEED)
-  for (let i = 0; i < 1000; i++) {
-    expect(stepLangton(sim1)).toEqual(stepLangton(sim2))
-  }
-})
+Проверяется тестами в `engine.test.ts` и `engine-stage2.test.ts`.
+
+---
+
+## GC и память
+
+```typescript
+// Каждые 200 тиков:
+if (sim.tick % 200 === 0) {
+  sim.ants = ants.filter((a) => !a.dead);
+}
 ```
+
+Без GC массив `ants` рос бы безгранично при включённом рождении.
+Мёртвые муравьи сохраняются до GC для корректного событийного учёта в тике.
+
+---
+
+## Step Back (Snapshot System)
+
+Для функции **откатить тик назад** в Sandbox используется `SnapshotHistory`:
+
+```typescript
+// src/lib/simSnapshot.ts
+const history = new SnapshotHistory(intervalTicks=50, maxSnapshots=100);
+
+// Каждые 50 тиков автоматически:
+history.maybeCapture(sim);
+
+// Перед ручным шагом — принудительно:
+history.capture(sim);
+
+// Откат на N тиков:
+const nearest = history.findNearest(sim.tick - N);
+fieldRef.current?.restoreSnapshot(nearest);
+```
+
+Подробнее — [`API: simSnapshot.ts`](./API-simSnapshot).
+
+---
+
+## Связанные страницы
+
+- [`API: engine.ts`](./API-engine) — полная документация интерфейсов и функций
+- [`API: simSnapshot.ts`](./API-simSnapshot) — snapshot / restore / SnapshotHistory
+- [`Frontend`](./Frontend) — LangtonField, TransportBar, SandboxScreen

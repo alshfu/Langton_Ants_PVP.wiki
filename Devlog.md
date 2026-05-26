@@ -5,6 +5,92 @@
 
 ---
 
+## Stage 3 Day 1 — Детерминированный движок, Step Back, HP-флаги
+**Дата:** 2026-05-26  
+**Коммит:** `a32018b`
+
+### Что сделано
+
+**`engine.ts` — полностью детерминированный алгоритм рождения**
+
+Самое большое архитектурное изменение за Stage 3: `rng` (mulberry32) больше
+не вызывается в основном цикле `stepLangton`. Всё, что раньше решалось случайно,
+теперь строго детерминировано по состоянию симуляции:
+
+| До (Stage 2) | Теперь (Stage 3) |
+|---|---|
+| Случайная выборка до 3 кандидатов | Родитель с макс. соседей (tiebreaker: min id) |
+| Случайная свободная клетка | Первая по часовой: N→NE→E→SE→S→SW→W→NW |
+| `roll < wildChance` (рандом %) | 5+ разных owner'ов среди 8 соседей клетки рождения |
+| `roll < hybridChance` (рандом %) | Ближайший враг ≤ Чебышёв 2 от родителя |
+| `Math.random()` для dir нового | Наследует `dir` родителя |
+| `scrambleRule` (Fisher-Yates + rng) | `cyclicShift(rule, tick % len)` |
+
+**Следствие:** seed больше не влияет на ход симуляции (только на начальное состояние),
+если начальные позиции муравьёв одинаковы. `engine.test.ts` обновлён под этот факт.
+
+**`engine.ts` — HP-флаги:**
+- `hpEnabled: boolean` (default `true`) — если `false`, коллизии фиксируются в events,
+  но HP не вычитается. Удобно для "обзорного" режима без геймплея.
+- `damageCapEnabled: boolean` (default `true`) — если `false`, урон накопительный:
+  4 врага в клетке = −4 HP вместо −1.
+
+**`simSnapshot.ts`** (новый файл — `src/lib/simSnapshot.ts`)**
+
+Система snapshot/restore для **step back**:
+- `snapshot(sim)` — глубокая копия SimState
+- `restore(sim, snap)` — восстановить in-place
+- `SnapshotHistory(intervalTicks, maxSnapshots)`:
+  - `maybeCapture(sim)` — авто каждые N тиков
+  - `capture(sim)` — принудительно (перед ручным шагом)
+  - `findNearest(targetTick)` — ближайший snap ≤ targetTick
+  - `clear()` — при reset
+  - `hasAny` — для UI-кнопки «Назад»
+
+**`LangtonField.tsx` — imperative API через forwardRef:**
+
+```typescript
+export interface LangtonFieldHandle {
+  getSim: () => SimState | null;
+  restoreSnapshot: (snap: SimSnapshot) => void;
+}
+```
+
+`restoreSnapshot` сбрасывает trail-buffer, чтобы визуально не показывать
+следы событий «из будущего». `stepSignal` теперь поддерживает delta > 1.
+
+**`TransportBar.tsx` — полный редизайн:**
+
+Вместо одной кнопки `⏭ Step` теперь 5 кнопок + custom input:
+
+```
+[−N] [−1]  [+1] [+5] [+N]  [_100_]
+```
+
+- `−N` / `−1` — disabled если нет истории (`canStepBack = false`)
+- `+N` / `−N` — используют значение из custom-поля (1..10000)
+- Все кнопки шага disabled при `!paused`
+
+**`SandboxScreen.tsx`:**
+- Lazy import `SnapshotHistory` через `import('@lib/simSnapshot')`
+- `fieldRef` → `LangtonFieldHandle` для `getSim` и `restoreSnapshot`
+- `onStep(n)` — принудительный capture + `setStepSignal(prev => prev + n)`
+- `onStepBack(n)` — `findNearest → restoreSnapshot → catchup`
+- `onTick` — `maybeCapture` каждые 50 тиков
+- `clear()` при reset
+
+**Тесты (24/24 ✓):**
+- `engine-stage2.test.ts` +3 теста: `hpEnabled=false`, `damageCapEnabled=false`, `damageCapEnabled=true` (cap)
+- `engine.test.ts`: обновлён тест детерминизма — seed не влияет при одинаковых позициях
+
+### Почему это важно
+
+Детерминированный движок = возможность replay без записи seed. Любой observer
+с теми же начальными позициями получит тот же исход. Step back работает
+без хранения полной истории событий — только snapshots раз в 50 тиков.
+
+---
+
 ## Stage 2 Day 3 — TerritoryChart, Sparkline, StatsTab финал
 **Дата:** 2026-05-26  
 **Коммит:** `87c9a0b`

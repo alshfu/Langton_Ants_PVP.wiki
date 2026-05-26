@@ -18,17 +18,18 @@ src/
 ├── main.tsx              ← Точка входа React
 ├── App.tsx               ← Корневой компонент
 ├── core/                 ← Копия shared game engine
-│   ├── langton/          (engine, prng, rules)
-│   ├── contract/         (AppState types)
-│   └── shared/           (constants, formatting)
+│   ├── langton/          (engine, prng, rules, engine.test, engine-stage2.test)
+│   ├── contract/         (AppState types / state.ts)
+│   └── shared/           (skins, constants)
 ├── screens/              ← 10 экранов
-├── ui/                   ← Базовые UI-компоненты
-├── state/                ← AppState (React Context)
+│   └── sandbox/          ← 10 вкладок SandboxScreen
+├── ui/                   ← Базовые UI-компоненты (Button, Slider, Eyebrow, …)
+├── state/                ← AppState (React Context) + LiveStatsContext
 ├── theme/                ← Темизация
 ├── i18n/                 ← Локализация
 ├── router/               ← Роутинг
-├── components/           ← LangtonField (Canvas)
-└── lib/                  ← Утилиты (audio)
+├── components/           ← LangtonField, TerritoryChart, Sparkline, antShapes
+└── lib/                  ← Утилиты (simSnapshot, computeStats, spriteLoader, storage, spawnPatterns)
 ```
 
 ### Алиасы путей (vite.config.ts)
@@ -43,6 +44,7 @@ src/
 '@screens'   → src/screens/
 '@router'    → src/router/
 '@lib'       → src/lib/
+'@components'→ src/components/
 ```
 
 ---
@@ -61,6 +63,24 @@ src/
 | `SettingsScreen.tsx` | Настройки (8 категорий) |
 | `ChangelogScreen.tsx` | Список изменений |
 | `CreditsScreen.tsx` | Авторы |
+
+---
+
+## SandboxScreen — вкладки
+
+Разбит на 9 вкладок (`src/screens/sandbox/`):
+
+| Файл | Вкладка | Назначение |
+|------|---------|-----------|
+| `AntsTab.tsx` | 🐜 Ants | Список муравьёв, параметры |
+| `BirthTab.tsx` | 🥚 Birth | Рождение, unlimited, лимиты |
+| `CombatTab.tsx` | ⚔️ Combat | HP-флаги, damageCapEnabled |
+| `FieldTab.tsx` | 🗺️ Field | Размер поля, сетка, trail |
+| `PlayersTab.tsx` | 👥 Players | Игроки, цвета, правила |
+| `PresetsTab.tsx` | 📦 Presets | Built-in пресеты, загрузка |
+| `StatsTab.tsx` | 📊 Stats | Live-статистика, TerritoryChart, Sparkline |
+| `TransportBar.tsx` | — | Нижняя панель управления (вне вкладок) |
+| `VisualTab.tsx` | 🎨 Visual | Скины, формы, цвет фона |
 
 ---
 
@@ -92,6 +112,138 @@ interface AppState {
 
 ---
 
+## LiveStatsContext
+
+Отдельный React-контекст для live-статистики. **Намеренно** не часть AppState
+(чтобы не вызывать ре-рендер всего дерева на каждый тик):
+
+```typescript
+// src/state/LiveStatsContext.tsx
+<LiveStatsProvider>
+  <SandboxScreen />
+</LiveStatsProvider>
+
+// Использование:
+const { liveStats, setLiveStats } = useLiveStats();
+```
+
+Структура данных — `SandboxLiveStats` из [`state.ts`](./API-state).
+
+---
+
+## LangtonField — Canvas компонент
+
+**Путь:** `src/components/LangtonField.tsx`
+
+Canvas-компонент с imperative API через `forwardRef`.
+
+### Props
+
+```typescript
+export interface LangtonFieldProps {
+  w: number;  h: number;        // размер поля в клетках
+  cellSize: number;             // пикселей на клетку
+  ants: AntConfig[];            // конфигурация муравьёв
+  palette: string[];            // цвета по owner-index
+  shapes?: AntShapeId[];        // форма каждого игрока
+  skinPack?: 'shape' | string;  // 'shape' = процедурная, иначе — Kenney-скин
+  tps?: number;                 // тиков в секунду (default: 12)
+  paused?: boolean;
+  seed?: number;
+  collisionCooldownTicks?: number;
+  /** Stage 3: false → HP не вычитается, муравьи неуязвимы. */
+  hpEnabled?: boolean;
+  /** Stage 3: false → урон накопительный. */
+  damageCapEnabled?: boolean;
+  birthConfig?: BirthConfig | null;
+  showGrid?: boolean;
+  showTrail?: boolean;
+  showCellState?: boolean;
+  antScale?: number;
+  bg?: string;
+  stepSignal?: number;          // каждые +N → N шагов вперёд
+  onEvents?: (ev: StepEvents) => void;
+  onTick?: (sim: SimState) => void;
+  editMode?: boolean;
+  selectedAntId?: string | null;
+  onCellClick?: (x, y) => void;
+  onCellContextMenu?: (x, y) => void;
+  onCellWheel?: (x, y, delta) => void;
+}
+```
+
+### LangtonFieldHandle (imperative API)
+
+```typescript
+export interface LangtonFieldHandle {
+  /** Получить текущий SimState (ссылка, не копия). */
+  getSim: () => SimState | null;
+  /** Восстановить sim из snapshot (для step back). */
+  restoreSnapshot: (snap: SimSnapshot) => void;
+}
+```
+
+```typescript
+// Использование:
+const fieldRef = useRef<LangtonFieldHandle>(null);
+
+<LangtonField ref={fieldRef} ... />
+
+// Получить состояние:
+const sim = fieldRef.current?.getSim();
+
+// Откатить до snapshot:
+fieldRef.current?.restoreSnapshot(nearest);
+```
+
+> `restoreSnapshot` также сбрасывает trail-buffer, чтобы не показывать
+> визуальные следы событий которых «ещё не было».
+
+### stepSignal
+
+```typescript
+// Шаг вперёд на N тиков:
+setStepSignal(prev => prev + N);
+
+// LangtonField вычисляет delta = current - prev и делает delta шагов.
+// delta <= 0 игнорируется (step back обрабатывается через restoreSnapshot).
+```
+
+---
+
+## TransportBar
+
+**Путь:** `src/screens/sandbox/TransportBar.tsx`
+
+Нижняя панель управления симуляцией.
+
+### Props
+
+```typescript
+interface TransportBarProps {
+  onStep: (n: number) => void;      // шаг вперёд на N тиков
+  onStepBack?: (n: number) => void; // шаг назад на N тиков
+  onRun: () => void;                // переход из edit в run
+  canStepBack?: boolean;            // есть ли история для отката
+}
+```
+
+### Элементы управления
+
+```
+[▶ Play / ⏸ Pause]  |  step: [−N] [−1] [+1] [+5] [+N] [__100__]
+|  [↺ Reset] [⟳ Re-roll]  seed: 42
+|  ×: [0.25] [0.5] [1] [2] [4] [8] [16] [32] [64]
+|  TPS [====] · 12
+[Reset all]
+```
+
+- Кнопки `−N` и `−1` неактивны если `!canStepBack`
+- Кнопки шага неактивны во время воспроизведения (`!paused`)
+- Поле ввода custom (1..10000 тиков) — для `+N` и `−N`
+
+---
+
 ## Темизация
 
 ```ts
@@ -102,13 +254,6 @@ export const tokens = {
   radius:  { sm, md, lg, full },
   shadow:  { sm, md, lg },
 }
-```
-
-```tsx
-// src/theme/ThemeProvider.tsx
-<ThemeProvider theme="dark">
-  <App />
-</ThemeProvider>
 ```
 
 Темы: `dark` | `light` | `high-contrast` | `colorblind-deuteranopia` | `colorblind-protanopia` | `colorblind-tritanopia`
@@ -126,23 +271,31 @@ export const translations = {
 }
 ```
 
-```tsx
-const { t } = useI18n()
-<button>{t('menu.play')}</button>
+---
+
+## Тестирование
+
+```bash
+cd langton-arena-web
+npm run test        # vitest + jsdom, 24 теста
 ```
+
+Тесты:
+- `src/core/langton/engine.test.ts` — детерминизм, HP, damage cap
+- `src/core/langton/engine-stage2.test.ts` — GC, unlimited, HP-флаги (Stage 3)
+- `src/lib/spawnPatterns.test.ts` — детерминированная генерация координат
+- `src/lib/storage.test.ts` — localStorage с fallback
 
 ---
 
-## LangtonField — Canvas компонент
+## Связанные страницы
 
-```tsx
-// src/components/LangtonField.tsx
-<LangtonField
-  grid={matchState.grid}
-  ants={matchState.ants}
-  width={600}
-  height={600}
-/>
-```
-
-Использует `useRef<HTMLCanvasElement>` + `requestAnimationFrame` для рендера сетки.
+- [`Game-Engine`](./Game-Engine) — архитектура движка
+- [`API-engine`](./API-engine) — интерфейсы SimState, StepEvents, makeLangtonState
+- [`API-simSnapshot`](./API-simSnapshot) — snapshot / restore
+- [`API-state`](./API-state) — SandboxConfig, SandboxLiveStats
+- [`API-antShapes`](./API-antShapes) — процедурные формы
+- [`API-skins`](./API-skins) — Kenney CC0 скины
+- [`API-spriteLoader`](./API-spriteLoader) — загрузка PNG спрайтов
+- [`API-computeStats`](./API-computeStats) — computeCellCountsByOwner, computeAliveAntsByOwner
+- [`API-LiveStatsContext`](./API-LiveStatsContext) — React-контекст live-статистики

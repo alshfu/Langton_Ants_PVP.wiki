@@ -3,7 +3,9 @@
 **Путь:** `langton-arena-web/src/core/langton/engine.ts`
 
 Полный движок симуляции Лэнгтона. Детерминированный, чистый (без React, без DOM).
-Поддерживает: HP, иммунитет, damage cap, рождение/гибриды/дикие, GC мёртвых муравьёв.
+Поддерживает: HP, иммунитет, damage cap (опциональный), рождение/гибриды/дикие,
+GC мёртвых муравьёв. Начиная со **Stage 3** движок полностью детерминирован —
+`rng` используется только для инициализации, а не в основном цикле.
 
 ---
 
@@ -39,14 +41,17 @@ export interface BirthConfig {
   minNeighbors:     number;   // минимум своих соседних клеток для рождения
   cooldownTicks:    number;   // тики кулдауна между рождениями per player
   maxAntsPerPlayer: number;   // максимум живых муравьёв на игрока
-  hybridChance:     number;   // вероятность [0..1] рождения гибрида
-  wildChance:       number;   // вероятность [0..1] рождения дикого
+  hybridChance:     number;   // (не используется в Stage 3) — оставлен для совместимости
+  wildChance:       number;   // (не используется в Stage 3) — оставлен для совместимости
 
   /** Stage 2. Если true — maxAntsPerPlayer игнорируется.
    *  Глобальный cap = fieldW × fieldH − 1. */
   unlimited?: boolean;
 }
 ```
+
+> **Stage 3 note:** `hybridChance` и `wildChance` больше не используются в движке.
+> Wild и Hybrid определяются детерминированными правилами (см. ниже).
 
 ---
 
@@ -63,9 +68,13 @@ export interface SimState {
   state: Uint8Array;     // w*h: state_grid физики (0..rule.length-1)
 
   collisionCooldownTicks:  number;                  // тики иммунитета после урона
+  /** Stage 3: false → HP не вычитается, муравьи неуязвимы (обзорный режим). */
+  hpEnabled:               boolean;
+  /** Stage 3: false → урон накопительный (n врагов = −n HP). */
+  damageCapEnabled:        boolean;
   birthConfig:             BirthConfig | null;      // null = рождение отключено
   lastBirthTickByOwner:    Record<number, number>;  // последний тик рождения по игроку
-  rng:  PRNG;    // Mulberry32 PRNG инстанс
+  rng:  PRNG;    // Mulberry32 PRNG инстанс (используется только при init)
   seed: number;  // изначальный seed
 }
 ```
@@ -102,6 +111,10 @@ export interface MakeStateConfig {
   ants: Array<Omit<Ant, 'maxHp' | 'lastDamageTick' | 'bornAt'> & { maxHp?: number }>;
   seed?:                   number;   // default: 1
   collisionCooldownTicks?: number;   // default: 5
+  /** Stage 3. false → HP не вычитается, муравьи неуязвимы. По умолчанию true. */
+  hpEnabled?:              boolean;  // default: true
+  /** Stage 3. false → урон накопительный (n врагов = −n HP). По умолчанию true. */
+  damageCapEnabled?:       boolean;  // default: true
   birthConfig?:            BirthConfig | null;  // default: null
 }
 ```
@@ -122,7 +135,7 @@ export function makeLangtonState(config: MakeStateConfig): SimState
 1. Инициализирует `owner` и `state` Uint8Array нулями.
 2. Дополняет муравьёв полями `maxHp`, `lastDamageTick: -9999`, `bornAt: 0`.
 3. Помечает стартовые клетки каждого муравья в `owner`-grid (`owner + 1`).
-4. Инициализирует `mulberry32(seed)` PRNG.
+4. Инициализирует `mulberry32(seed)` PRNG (только для хранения, в шаге не используется).
 
 ```typescript
 const sim = makeLangtonState({
@@ -132,6 +145,8 @@ const sim = makeLangtonState({
     { id: 'p1_a0', owner: 1, x: 70, y: 50, dir: 2, rule: 'LR', hp: 3 },
   ],
   seed: 42,
+  hpEnabled: true,
+  damageCapEnabled: true,
   birthConfig: { enabled: true, minNeighbors: 2, cooldownTicks: 20,
                  maxAntsPerPlayer: 5, hybridChance: 0.1, wildChance: 0.05 },
 });
@@ -152,20 +167,42 @@ export function stepLangton(sim: SimState): StepEvents
 | Фаза | Описание |
 |------|----------|
 | **1. Движение** | Каждый живой муравей поворачивает по правилу, инкрементирует state-grid, захватывает клетку, делает шаг |
-| **2. Коллизии** | Клетки с ≥2 муравьями от разных игроков — damage cap 1 HP, иммунитет `collisionCooldownTicks` тиков |
-| **3. Рождение** | Если `birthConfig.enabled`: per-player кулдаун → лимит → поиск кандидата → spawn нового муравья |
+| **2. Коллизии** | Клетки с ≥2 муравьями от разных игроков. Если `hpEnabled=false` — коллизия фиксируется как событие, но урон не наносится. Иначе damage cap (`damageCapEnabled`) |
+| **3. Рождение** | Если `birthConfig.enabled`: полностью детерминированный алгоритм (см. ниже) |
 | **4. GC** | Каждые 200 тиков: `sim.ants = ants.filter(a => !a.dead)` |
 
-**Damage cap:** максимум `-1 HP за тик` вне зависимости от числа врагов в клетке.
+**HP toggles (Stage 3):**
+- `hpEnabled = false` — все коллизии проходят без урона, муравьи бессмертны. Клетки всё равно захватываются.
+- `damageCapEnabled = false` — каждый враг в группе наносит `-1 HP` (накопительно). Default: `true` = cap в `-1 HP за тик`.
 
-**Рождение — алгоритм:**
-1. Проверить кулдаун (cooldownTicks с последнего рождения у этого игрока).
-2. Проверить лимит: `ownAnts.length < maxAntsPerPlayer` (или `totalAlive < w*h-1` при `unlimited`).
-3. Случайная выборка до 3 живых муравьёв — найти того, у кого ≥ `minNeighbors` своих клеток рядом.
-4. Найти свободную соседнюю клетку (без живого муравья).
-5. Roll: если `roll < wildChance` → дикий (owner=255, scrambled rule); если `roll < wildChance + hybridChance` → гибрид (mixed rule); иначе — обычный.
+---
 
-**Инкремент тика** происходит после фазы коллизий, до GC.
+## Детерминированный алгоритм рождения (Stage 3)
+
+Начиная со Stage 3 в `stepLangton` не используется PRNG. Все решения строго детерминированы:
+
+### 1. Выбор родителя
+**Правило:** муравей с **максимальным** числом собственных клеток среди 8 соседей.  
+**Tiebreaker:** наименьший `id` (лексикографически).
+
+### 2. Клетка рождения
+**Правило:** первая свободная клетка по **часовой стрелке**, начиная с севера:  
+`N → NE → E → SE → S → SW → W → NW`
+
+Если все 8 соседей заняты → рождение не происходит.
+
+### 3. Направление новорождённого
+Наследует `dir` родителя (не рандомизируется).
+
+### 4. Wild-муравей
+**Условие:** 5 или более **разных** `owner`-значений среди 8 соседей клетки рождения.  
+Правило: `cyclicShift(rule, tick % rule.length)` — детерминированный сдвиг.
+
+### 5. Hybrid-муравей
+**Условие:** в радиусе Чебышёва ≤ 2 от родителя есть живой муравей другого игрока.  
+Берётся **ближайший** (по Чебышёву, tiebreaker — наименьший `id`).  
+Правило: `mixRules(parent.rule, nearest.rule)` — чередование символов, ≤ 6 символов.  
+**Приоритет:** Wild > Hybrid. Если оба условия истинны — spawn Wild.
 
 ---
 
@@ -173,8 +210,10 @@ export function stepLangton(sim: SimState): StepEvents
 
 | Функция | Описание |
 |---------|----------|
-| `scrambleRule(rule, rng)` | Fisher-Yates shuffle символов правила (для wild) |
+| `cyclicShift(rule, n)` | Циклический сдвиг символов правила на N позиций влево (для wild). Детерминировано. |
 | `mixRules(a, b)` | Чередует символы двух правил, результат ≤ 6 символов |
+
+> **Stage 2 → Stage 3:** `scrambleRule(rule, rng)` (Fisher-Yates shuffle) заменена на `cyclicShift(rule, n)`.
 
 ---
 
@@ -207,6 +246,7 @@ if (sim.tick % 200 === 0) {
 
 ## Связанные модули
 
-- [`prng.ts`](./Game-Engine#prng) — `mulberry32`, `randInt`, `PRNG`
+- [`prng.ts`](./Game-Engine#prng) — `mulberry32`, `PRNG`
 - [`rules.ts`](./Game-Engine#rules) — `LA_DIRS` (вектора движения)
 - [`state.ts`](./API-state) — `SandboxConfig`, `BirthConfig` из AppState
+- [`simSnapshot.ts`](./API-simSnapshot) — snapshot/restore для step back
