@@ -5,6 +5,49 @@
 
 ---
 
+## Stage 8 — PvP MVP kickoff
+**Дата:** 2026-05-28  
+**Коммиты:** `bd1b91b` HANDOVER · `bb76f84` Stage 8 spec v8.1  
+**Подготовлено к работе, Day 1 ждёт подтверждения Q1**
+
+### Что произошло
+
+Web Claude в claude.ai 2026-05-27 завершил проектирование Stage 8 PvP MVP. ТЗ v8.1 (603 строки) + HANDOVER document переданы Claude Code (этот терминал) для активной реализации.
+
+Web Claude больше не пишет код, остаётся на роли архитектора:
+- Анализирует snapshot'ы и пишет ТЗ
+- Возвращается на «поворотные дни» в DEVLOG, написание книги, новые этапы
+
+Claude Code (терминал тимлида) выполняет реализацию:
+- Прямой доступ к репо, git, npm, playwright
+- Видит file system, может тестировать
+- Pipeline: «web Claude → ТЗ → GitHub → Claude Code → код → wiki/devlog»
+
+### Цель Stage 8
+
+Доказать **главную гипотезу проекта**: детерминированная симуляция Лэнгтона работает в сети между двумя физическими браузерами с client-side prediction. Bit-identical state на server + 2 client'ах через 1000 ticks с известным timeline of deploys.
+
+### Скоуп (20 дней, 19 acceptance criteria)
+
+- Week 1: Backend foundation — engine refactor в `@langton/core` (Day 1), mvp-server boilerplate, room/match/deploy logic
+- Week 2: Frontend integration — WSClient, MatchScreen, prediction + reconciliation
+- Week 3: Stability — replay download, disconnect, ping, desync detection
+- Week 4: Polish + локальный demo + bit-determinism verification script
+
+**Не входит:** auth/JWT, DB (всё в JSON files), matchmaker (room code вручную), reconnect, MessagePack, public deploy (билинг закрыт).
+
+### Артефакты в репо
+
+- `docs/HANDOVER-stage8-from-web-claude.md` — передача эстафеты от Web Claude
+- `docs/stage8-pvp-mvp-spec.md` — полное ТЗ v8.1
+
+### Блокеры Day 1 (ждём ответа тимлида)
+
+1. **Q1 (engine location)** — Web Claude в HANDOVER пересмотрел в пользу **B** (engine физически в `langton-arena-backend/core/`). ТЗ v8.1 §14 голосует за **C** (engine остаётся во frontend). Pre-Day-1 нужно finalize.
+2. **`birth.ts` в backend** — 106 строк pseudo-кода со **старым non-deterministic** PRNG-based algorithm. Несовместим с current frontend engine. Решение: удалить или сохранить в `docs/historical/`.
+
+---
+
 ## Stage 7.9 — Recording toggle: можно полностью отключить запись
 **Дата:** 2026-05-27  
 **Коммит main:** `b6836a6` · **Коммит gh-pages:** `3d9d306`  
