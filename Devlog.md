@@ -5,6 +5,45 @@
 
 ---
 
+## Stage 7.5 — Loop button для replay
+**Дата:** 2026-05-27  
+**Коммит main:** `e70b32b` · **Коммит gh-pages:** `eccd84f`  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** **174 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Что добавлено
+
+🔂 кнопка в playback media controls. При активном loop:
+- Когда `sim.tick >= replay.metadata.durationTicks + 30` — авто-рестарт
+- 30 ticks buffer чтобы досмотреть финальный паттерн после последнего deploy
+- Toggle меняет цвет кнопки: серая outline → зелёный filled
+
+### Технически
+
+Stale closure inside `LangtonField` raf loop (useEffect deps не включают `onTick`) — поэтому:
+
+- `loopMode` useState **+ `loopModeRef`** ref, синхронизирован через useEffect.
+  onTick читает ref, не state.
+- `activeReplayMetaRef` хранит metadata текущего playback — нужен `durationTicks`
+- `restartCurrentPlaybackRef` тоже ref, синхронизированный — иначе stale closure в onTick
+  вызывал бы стартовый snapshot replay
+
+Guard от двойного триггера:
+```js
+const meta = activeReplayMetaRef.current;
+if (loopModeRef.current && meta && sim.tick >= meta.durationTicks + 30) {
+  activeReplayMetaRef.current = null;  // guard
+  Promise.resolve().then(() => restartCurrentPlaybackRef.current());
+}
+```
+
+`Promise.resolve().then(...)` defers restart на microtask — избегаем setState внутри tick callback. `restartCurrentPlayback` снова устанавливает `activeReplayMetaRef.current` в `startReplayPlayback`, закрывая цикл.
+
+`Stop` кнопка тоже обнуляет meta — защита от мёртвого ссылочного состояния.
+
+`MediaButton` расширен `filled` prop (button заливается color, текст черный) — для подсветки активного loop.
+
+---
+
 ## Stage 7.4 — Media controls для recording/playback
 **Дата:** 2026-05-27  
 **Коммит main:** `1cba7bf` · **Коммит gh-pages:** `8a86bf8`  
