@@ -5,6 +5,41 @@
 
 ---
 
+## Stage 7.5.1 — HOTFIX: canvas height collapse
+**Дата:** 2026-05-27  
+**Коммит main:** `96508da` · **Коммит gh-pages:** `1c8777f`  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** **174 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Симптом
+
+«Вид поля вообще не меняется какой бы режим я ни выбрал» — после загрузки любого пресета canvas оставался пустым/невидимым.
+
+### Корень
+
+В Stage 7.3 (`35b21ef`) я добавил для поддержки 1000×1000:
+
+```js
+canvas.style.maxWidth = '100%';
+canvas.style.maxHeight = '100%';
+canvas.style.objectFit = 'contain';
+```
+
+Canvas сидит в `canvasWrapper` без явной height — это flex item с `align-items: center`. **`max-height: 100%` относительно auto-height родителя** коллапсирует в **0** в Chromium-based браузерах: классический CSS-quirk.
+
+Результат: pixel buffer canvas был правильный (Bounds 780×780 по аудиту), но CSS-высота визуально равна 0. Поле "не менялось" — на самом деле его не было видно совсем.
+
+### Фикс
+
+Просто удалил три строки. Canvas снова использует только explicit `width: <X>px` / `height: <X>px`. Для 1000×1000 canvas может выходить за viewport — пользователь скроллит. Если станет проблемой — обрабатывать на уровне `canvasWrapper` через `overflow: auto`, **не на canvas**.
+
+### Урок
+
+CSS на canvas — opasно. Pixel-diff audit ловит animation, но **не ловит CSS-height=0** (он смотрит на canvas internal buffer, который был корректен). Нужен дополнительный visual check: bounding rect canvas в DOM.
+
+**TODO в audit v4.1:** добавить проверку `canvas.getBoundingClientRect().height > 0`.
+
+---
+
 ## Stage 7.5 — Loop button для replay
 **Дата:** 2026-05-27  
 **Коммит main:** `e70b32b` · **Коммит gh-pages:** `eccd84f`  
