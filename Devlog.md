@@ -5,6 +5,48 @@
 
 ---
 
+## Stage 7.1 — A11y aria-labels + audit reliability fixes
+**Дата:** 2026-05-27  
+**Коммит main:** `d9de9dc` · **Коммит gh-pages:** `5afca28`  
+**Деплой:** https://alshfu.github.io/Langton_Ants_PVP/  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** **163 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Что починили
+
+**A11y inputs (`+3 PASS`)**
+
+- `ui/Slider.tsx` — `aria-label={label ?? 'value'}` на `<input type="range">`
+- `TransportBar.tsx` — `aria-label="Custom step count"` на number input
+- `PresetsTab.tsx` — `aria-label="Import preset or replay JSON"` на hidden file input
+
+**Defense Stand reserve test (`+4 PASS, −3 WARN`)**
+
+Root cause: `loadPreset(page, /Defense Stand/i)` использовал `page.locator('*').filter({hasText:re}).first()` — селектор подходил под `<body>` (т.к. body contains "Defense Stand" в тексте) и кликал в (0,0). Defense Stand **не загружался вовсе**, и тест работал с предыдущим пресетом (chaos), где `reserveMode: false`.
+
+Исправление в `scripts/e2e-audit.mjs`:
+```js
+const card = page.locator('div[style*="cursor: pointer"]').filter({ hasText: re }).first();
+```
+
+Плюс ускорил симуляцию до Speed ×8 на 6 сек (~720 ticks) — гарантирует генерацию reserves через birthCooldownTicks.
+
+**Mutations spectacle (`−1 WARN`)**
+
+Удалил несуществующий триггер `spectacle` из audit (только 3 mutation triggers: halo / mirror / path).
+
+### Web Vitals — тёплый кеш
+
+| Метрика | Значение | Бюджет |
+|---------|----------|--------|
+| TTFB | 593ms | <600ms ✅ |
+| FCP  | 1108ms | <1800ms ✅ |
+| LCP  | 1108ms | <2500ms ✅ |
+| FPS  | 120 | ≥30 ✅ |
+
+Первый аудит после деплоя (cold CDN) показывал LCP ~5132ms — это truthful baseline. Повторный run уже tepid: <1.2s.
+
+---
+
 ## Stage 7 — Replays, URL Share, Demo Replays + E2E v4.0
 **Дата:** 2026-05-27  
 **Коммит main:** `eb70d07` · **Коммит gh-pages:** `9272670`  
