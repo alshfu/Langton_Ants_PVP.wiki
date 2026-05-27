@@ -5,6 +5,38 @@
 
 ---
 
+## Stage 7.2 — 10 Truly Symmetric Presets
+**Дата:** 2026-05-27  
+**Коммит main:** `5b2497d` · **Коммит gh-pages:** `09c445c`  
+**Деплой:** https://alshfu.github.io/Langton_Ants_PVP/  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** **173 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Что добавлено
+
+10 пресетов с настоящей геометрической симметрией. Все на одном правиле (`classic` = RL),
+поле 61×61 (нечётное — точный центр (30, 30)), `hybridChance=0`, `wildBirthChance=0`,
+`mutation.enabled=false` — чтобы сохранить симметричный начальный рисунок надолго.
+
+| # | ID | Симметрия | Игроки × муравьи |
+|---|----|-----------|--------------------|
+| 1 | `sym-compass-out` | 4-fold rotational | 4 × 1 (NSEW наружу) |
+| 2 | `sym-compass-in` | 4-fold rotational | 4 × 1 (NSEW к центру) |
+| 3 | `sym-pinwheel-cw` | 4-fold rotational | 4 × 1 (вертушка CW) |
+| 4 | `sym-pinwheel-ccw` | 4-fold rotational | 4 × 1 (вертушка CCW) |
+| 5 | `sym-cross-arms` | 4-fold rotational | 4 × 1 (NSEW d=10) |
+| 6 | `sym-diagonal-x` | 4-fold rotational | 4 × 1 (диагонали) |
+| 7 | `sym-quadrants` | 4-fold rotational | 4 × 1 (центры квадрантов) |
+| 8 | `sym-mirror-vert` | reflectional (x=30) | 2 × 4 (зеркальные близнецы) |
+| 9 | `sym-octagram` | 8-fold radial + 180° | 4 × 2 (звезда из 8 лучей) |
+| 10 | `sym-star-burst` | 8-fold radial | 8 × 1 (8 игроков на компасе) |
+
+**Build script:** `scripts/build-symmetric-presets.mjs` — программная генерация с конвенцией
+направлений N=0, E=1, S=2, W=3.
+
+**Тотал пресетов:** **25** (15 предыдущих + 10 новых, все валидированы `presets_deep`).
+
+---
+
 ## Stage 7.1 — A11y aria-labels + audit reliability fixes
 **Дата:** 2026-05-27  
 **Коммит main:** `d9de9dc` · **Коммит gh-pages:** `5afca28`  
