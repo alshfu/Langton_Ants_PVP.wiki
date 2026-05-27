@@ -5,6 +5,74 @@
 
 ---
 
+## Stage 8 · Day 1 — Engine → @langton/core workspace ✓
+**Дата:** 2026-05-28  
+**Коммит:** `686f28d` · tags: `pre-day-1-stage8`, `day-1-stage8-complete`  
+**Тесты:** **138/138 ✓** (89 frontend + 49 backend)  
+**Acceptance criteria Day 1:** met
+
+### Что сделано
+
+**Q1 решение:** `B` — engine физически переехал в `langton-arena-backend/core/src/`. Frontend ссылается через path-alias (без code changes в `.tsx/.ts` файлах).
+
+**Q2 решение:** `(2)` — `birth.ts` (106 строк pre-Stage-3 PRNG-based design) сохранён как `docs/historical/birth-prng-design.md`.
+
+### Перемещения
+
+| Из | В |
+|----|-----|
+| `langton-arena-web/src/core/langton/{engine,rules,prng}.ts` | `backend/core/src/langton/` |
+| `langton-arena-web/src/core/contract/{state,replay}.ts` | `backend/core/src/contract/` |
+| `langton-arena-web/src/core/langton/*.test.ts` (6 файлов) | `backend/core/src/langton/` |
+| `backend/core/src/langton/birth.ts` (106 строк) | `docs/historical/birth-prng-design.md` |
+| `backend/core/src/langton/engine.ts` (203 строки скелет) | `docs/historical/backend-engine-203-skeleton.ts.bak` |
+| `backend/core/src/index.ts` (старый, references на MatchState) | `docs/historical/backend-index-old.ts.bak` |
+
+### Конфиги
+
+**Backend `core/`:**
+- `tsconfig.json` — strict, ES2022, output `dist/` (новый файл)
+- `vitest.config.ts` — node environment, `src/**/*.test.ts` (новый)
+- `src/index.ts` — переписан, экспортирует только то что переехало (engine + sandbox state + replay)
+
+**Frontend `web/`:**
+- `tsconfig.json`: `@core/langton/*` + `@core/contract/*` → backend path, `@core/shared/*` остаётся frontend. `@langton/core` алиас на index.ts. Include расширен на backend's engine + state + replay.
+- `vite.config.ts` + `vitest.config.ts`: alias переведён в **regex-array** для priority resolution.
+
+**Root workspace:**
+- `pnpm-workspace.yaml` (новый): web + backend/core + services/*
+- `package.json` (новый): scripts с `--filter` чтобы пропустить не-инсталлированные services
+- Удалён `langton-arena-backend/pnpm-workspace.yaml` (nested, redundant)
+- `.gitignore`: добавлено `backend/**/dist/`
+
+### Результаты
+
+```
+pnpm test
+├── langton-arena-web    →  89 tests (lib utilities)
+└── @langton/core        →  49 tests (engine + topology + physics + stages)
+                            TOTAL: 138/138 ✓
+```
+
+`pnpm --filter langton-arena-web exec tsc --noEmit` → clean. Build (`GITHUB_ACTIONS=true npm run build`) → bit-identical engine output, тот же chunk hash что Stage 7.9 (доказывает что refactor не задел поведение).
+
+### Что НЕ делалось (по плану)
+
+- 5 existing backend services (`api-gateway`/`ws-gateway`/`game-worker`/`matchmaker`/`analytics-consumer`) — design only, не трогали
+- `backend/core/src/{protocol,shared}/` + старые `contract/{actions,events}.ts` — оставлены, но не экспортируются из index. Доступны через прямой путь когда понадобятся в mvp-server (Day 2)
+- Frontend `@core/langton/*` импорты в `.tsx/.ts` файлах — **не менялись**. Path alias делает resolution прозрачным.
+- Deploy на gh-pages — отложен на Day 2 (нет visual changes для PvP)
+
+### Day 2 prep
+
+- Создать `langton-arena-backend/services/mvp-server/` с boilerplate
+- WebSocket listener на 8080
+- Import engine через `@langton/core` workspace dep
+- i18n.ts skeleton (10 локалей)
+- 30+ vitest tests baseline
+
+---
+
 ## Stage 8 — PvP MVP kickoff
 **Дата:** 2026-05-28  
 **Коммиты:** `bd1b91b` HANDOVER · `bb76f84` Stage 8 spec v8.1  
