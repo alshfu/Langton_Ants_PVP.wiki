@@ -5,6 +5,44 @@
 
 ---
 
+## Stage 7.9 — Recording toggle: можно полностью отключить запись
+**Дата:** 2026-05-27  
+**Коммит main:** `b6836a6` · **Коммит gh-pages:** `3d9d306`  
+**Тесты:** 138/138 ✅ | **E2E v4.0:** 175 PASS / 0 FAIL / 0 WARN 🟢
+
+### Что добавлено
+
+Раньше: при Run автоматически писалась timeline всех deploys в `replayDeploysRef`. Полностью отключить запись было нельзя.
+
+Теперь: **REC chip кликабельный toggle**.
+
+| State | Внешний вид | Поведение |
+|-------|-------------|-----------|
+| **ON** (default) | `🔴 REC · N` filled red + кнопки 💾 Save / 🗑 | deploys → timeline |
+| **OFF** | `⏸ REC OFF` grey outline (Save/Discard скрыты) | deploys пропускают timeline |
+
+Persist в `localStorage.langton.recording.enabled` — preference сохраняется между сессиями. Toast при toggle: "🔴 Recording enabled" / "⏸ Recording disabled — deploys not saved".
+
+### Use case
+
+Пользователь хочет «погонять симуляцию» без накопления replay'ев — кликает на REC chip → off → Save/Discard уходят с экрана, deploys работают нормально на поле, но никаких follow-up'ов.
+
+Когда нужно — снова клик → REC снова ON, начинает писать с этой точки.
+
+### Технически
+
+В `onDeployClick`:
+```js
+if (recordingEnabled) {
+  replayDeploysRef.current.push({ tick, playerIdx, x, y });
+  setRecordedCount(replayDeploysRef.current.length);
+}
+```
+
+UseState initializer читает `localStorage` при mount, useState callback при toggle пишет обратно.
+
+---
+
 ## Stage 7.8 — REC chip vivid red (не disabled grey)
 **Дата:** 2026-05-27  
 **Коммит main:** `ea69fd8` · **Коммит gh-pages:** `8fdd6d6`  
