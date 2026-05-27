@@ -5,6 +5,56 @@
 
 ---
 
+## Stage 7.3 — Max field size 200 → 1000
+**Дата:** 2026-05-27  
+**Коммит main:** `82c0510` · **Коммит gh-pages:** `35b21ef`  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** **174 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Что изменилось
+
+**Слайдеры размера поля** в FieldTab теперь идут до 1000×1000. Bump-warning в UI
+для полей ≥ 250K cells.
+
+**cellSize формула** (`SandboxScreen.tsx`):
+```
+max(1, min(14, floor(800 / max(W, H))))
+```
+Раньше min был 3 — теперь 1, чтобы canvas помещался в viewport.
+Использует `max(W, H)` чтобы non-square поля не растягивались.
+
+**Canvas (`LangtonField.tsx`)**: добавлен CSS `maxWidth/maxHeight: 100%` +
+`objectFit: contain` — браузер сам scale-down при overflow.
+Min ant radius 1.5px для видимости при cellSize=1.
+
+**Snapshot history (`simSnapshot.ts`)** — адаптивный лимит:
+
+| Cells | Max snapshots | Memory budget |
+|-------|---------------|---------------|
+| ≤50K  | 100 | ~10 MB |
+| ≤250K | 50  | ~25 MB |
+| ≤500K | 20  | ~20 MB |
+| >500K | **disabled** | — |
+
+Без этого 1000×1000 × 100 snaps = 200 MB → браузер падает.
+
+**Новый пресет** `macro-canvas` — 800×800, 4 муравья с разными правилами,
+`hpEnabled=false` для чистых макро-узоров. **26 пресетов всего.**
+
+### Memory math
+
+- 1000×1000 = 1M cells
+- Engine state: 2 × Uint8Array(1M) = **2 MB** (fits easily)
+- Heatmap: 3 × Uint32Array(1M) = **12 MB**
+- Step-back snapshot: 2 MB each — заметно с 100 snaps, поэтому disabled
+
+### UX caveats
+
+- При W>800 canvas скейлится CSS-ом → может выглядеть размыто
+- При cellSize=1 муравьи рендерятся min 1.5px — отдельный ant не виден
+- 1000×1000: pure macro-art mode, без step-back
+
+---
+
 ## Stage 7.2 — 10 Truly Symmetric Presets
 **Дата:** 2026-05-27  
 **Коммит main:** `5b2497d` · **Коммит gh-pages:** `09c445c`  
