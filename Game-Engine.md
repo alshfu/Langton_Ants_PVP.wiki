@@ -110,8 +110,13 @@ Tiebreaker: наименьший `id`. Правило: `mixRules(parent.rule, ot
 | Детерминированная клетка рождения | Часовая стрелка |
 | Детерминированный wild | 5+ owner'ов в соседях |
 | Детерминированный hybrid | Ближайший враг |
+| Replay bit-identical | `Replay` восстанавливает config + deploys → same outputs ([[Replay-System]]) |
 
-Проверяется тестами в `engine.test.ts` и `engine-stage2.test.ts`.
+Проверяется тестами:
+- `engine.test.ts` / `engine-stage2.test.ts` — core determinism
+- `engine-stage5.test.ts` — mutations determinism
+- `engine-stage6.test.ts` — reserve mode determinism
+- `replayPlayback.test.ts` — end-to-end replay correctness
 
 ---
 

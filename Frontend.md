@@ -68,7 +68,7 @@ src/
 
 ## SandboxScreen — вкладки
 
-Разбит на **10 вкладок** (`src/screens/sandbox/`):
+Разбит на **11 вкладок** (`src/screens/sandbox/`):
 
 | Файл | Вкладка | Назначение |
 |------|---------|-----------|
@@ -78,11 +78,14 @@ src/
 | `EventsTab.tsx` + `EventCard.tsx` | 📋 Events | Лента событий с фильтром и step-back |
 | `FieldTab.tsx` | ⬜ Field | Размер поля, сетка, trail |
 | `CombatTab.tsx` | ⚔️ Combat | HP-флаги, damageCapEnabled |
-| `BirthTab.tsx` | ✚ Birth | Рождение, unlimited, лимиты |
+| `BirthTab.tsx` | ✚ Birth | Рождение, unlimited, лимиты + **Reserve & Deploy** (Stage 6) |
 | `MutationsTab.tsx` | 🧬 Mutations | **Stage 5**: mutation conditions + win condition + live progress |
 | `VisualTab.tsx` | ✨ Visual | Скины, формы, цвет фона, heatmap mode |
-| `PresetsTab.tsx` | ★ Presets | Built-in пресеты (13 шт.), загрузка |
+| `PresetsTab.tsx` | ★ Presets | Built-in пресеты (16 шт.), Export/Import/Share (Stage 7) |
+| `ReplaysTab.tsx` | 🎬 Replays | **Stage 7**: запись, сохранение, воспроизведение, share |
 | `TransportBar.tsx` | — | Нижняя панель управления (вне вкладок) |
+
+**Тесты:** 115/115 (vitest). **E2E v4.0:** 154 PASS на продакшне.
 
 ---
 

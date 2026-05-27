@@ -5,6 +5,69 @@
 
 ---
 
+## Stage 7 — Replays, URL Share, Demo Replays + E2E v4.0
+**Дата:** 2026-05-27  
+**Коммит main:** `eb70d07` · **Коммит gh-pages:** `9272670`  
+**Деплой:** https://alshfu.github.io/Langton_Ants_PVP/  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** 154 PASS / 2 FAIL / 6 WARN
+
+### Что сделано
+
+**Replay infrastructure**
+
+- `core/contract/replay.ts` — типы `Replay`, `ReplayMetadata`, `DeployAction`, `REPLAY_FORMAT_VERSION = 1`
+- `lib/replayStorage.ts` — CRUD над localStorage с двухуровневой схемой (index + full replays), FIFO-эвикция, лимит 30
+- `lib/urlShare.ts` — encode/decode через lz-string, URL params `?p=` (preset) / `?r=` (replay), JSON download/import
+- `screens/sandbox/ReplaysTab.tsx` — UI: Current session / Saved / Export/Share
+- `screens/sandbox/PresetsTab.tsx` — добавлена секция Export/Import/Share
+- `router/Router.tsx` — `parseSharedFromCurrentUrl()` при mount → автоматическая загрузка shared payload
+
+**Demo replays + presets**
+
+- 3 demo replays: Defense Stand · Mass Deploy · Surgical Strike (в `public/replays/`)
+- 3 новых пресета с reserve mode (defense-stand, mass-deploy, surgical-strike)
+- `scripts/build-demo-replays.mjs` — детерминированная генерация demo-файлов
+- `scripts/smoke-test-replays.mjs` — build-time валидация всех демо
+
+**E2E audit v4.0 (professional)**
+
+Полный rewrite `scripts/e2e-audit.mjs` с акцентом на профессиональность:
+
+| Новое | Что |
+|-------|-----|
+| Web Vitals | TTFB / FCP / LCP / DOM Ready, индустриальные thresholds |
+| Network audit | Total requests, 404s, transferred KB by content-type |
+| Pixel-diff | Canvas before/after Run — защита от engine freeze |
+| A11y smoke | Buttons/inputs/images labels |
+| Multi-viewport | 1440 / 1280 / 768 / 480 |
+| URL share round-trip | Clipboard read через `Copy share URL` |
+| Replays deep | localStorage round-trip + fetch demo index |
+| Presets deep | Validate **каждый** preset JSON |
+| 11 tabs (был 9) | mutations + replays добавлены |
+
+Артефакты: `/tmp/audit-report.json` + `/tmp/audit-report.md` + `/tmp/audit-*.png`.
+
+### Тесты — 115/115 (+33 vs Stage 6)
+
+| Файл | Кол-во | Что |
+|------|--------|-----|
+| `lib/replayPlayback.test.ts` | 9 | Bit-identical playback, ordering, edge cases |
+| `lib/replayStorage.test.ts` | 10 | CRUD, FIFO-эвикция, валидация версии |
+| `lib/urlShare.test.ts` | 14 | Encode/decode round-trip, JSON parse |
+
+### Известные WARN на проде
+
+- `LCP/FCP > 4s` cold-load — CDN GH Pages overhead + 97 JSON-fetches при boot
+- `Defense Stand` preset: reserve chip не виден — настройка `reserveMode` требует доработки в пресете
+- 2 input без label — minor a11y issue в TPS slider и custom step input
+
+### Деплой
+
+- Очистил 12 устаревших chunk-файлов в `assets/` (старые content-hashed)
+- Восстановил 3 критических конфига (5-й раз): vitest `setupFiles`, vite `base`, presets `BASE_URL`
+
+---
+
 ## Stage 6 — Reserve Mode + Deploy System
 **Дата:** 2026-05-27  
 **Коммит:** `ddcef37`  

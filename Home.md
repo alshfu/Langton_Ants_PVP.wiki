@@ -5,6 +5,12 @@
 
 🚀 **Живое приложение:** [alshfu.github.io/Langton_Ants_PVP](https://alshfu.github.io/Langton_Ants_PVP/)
 
+![Stage](https://img.shields.io/badge/stage-7-blue?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-115%2F115-brightgreen?style=flat-square)
+![E2E](https://img.shields.io/badge/E2E_v4.0-154%20pass-brightgreen?style=flat-square)
+![Presets](https://img.shields.io/badge/presets-16-blue?style=flat-square)
+![Tabs](https://img.shields.io/badge/sandbox_tabs-11-blue?style=flat-square)
+
 ---
 
 ## 📚 Архитектура и руководства
@@ -20,8 +26,9 @@
 | [[WebSocket Protocol]] | Сообщения, MessagePack, схема |
 | [[Database Schema]] | PostgreSQL, Redis, ClickHouse |
 | [[Matchmaking]] | ELO/SR алгоритм, expanding window |
-| [[Replay System]] | Формат реплеев, воспроизведение |
+| [[Replay System]] | Формат реплеев, запись, share — Stage 7 |
 | [[Deployment]] | Docker Compose, Kubernetes |
+| [[E2E-Audit]] | Playwright audit v4.0 — 27 секций, Web Vitals, pixel-diff |
 | [[Contributing]] | Как участвовать в разработке |
 
 ---
@@ -87,6 +94,15 @@
 | Страница | Файл | Описание |
 |----------|------|----------|
 | [[API-deployValidation]] | `lib/deployValidation.ts` | `canDeploy` — 3 правила (anywhere/own_territory/near_alive), чистая функция |
+
+### Stage 7 — Replays, URL Share, Demo Replays
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-replay]] | `core/contract/replay.ts` | `Replay`, `ReplayMetadata`, `DeployAction`, `REPLAY_FORMAT_VERSION` |
+| [[API-replayStorage]] | `lib/replayStorage.ts` | `saveReplay`, `loadReplay`, FIFO-эвикция, `REPLAYS_LIMIT=30` |
+| [[API-urlShare]] | `lib/urlShare.ts` | LZ-string encode/decode + JSON download/import |
+| [[API-ReplaysTab]] | `screens/sandbox/ReplaysTab.tsx` | 🎬 Replays вкладка: record/save/play + Export/Share |
 
 ---
 
