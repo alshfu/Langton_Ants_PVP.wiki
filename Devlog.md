@@ -5,6 +5,49 @@
 
 ---
 
+## Stage 7.4 — Media controls для recording/playback
+**Дата:** 2026-05-27  
+**Коммит main:** `1cba7bf` · **Коммит gh-pages:** `8a86bf8`  
+**Тесты:** 115/115 ✅ | **E2E v4.0:** **174 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Что добавлено
+
+Двух-режимная media-control панель в top-bar SandboxScreen.
+
+**Recording mode** (run + ≥1 deploy):
+```
+[🔴 REC · 5 deploys] [💾 Save] [🗑]
+```
+
+**Playback mode**:
+```
+[🎬 Replay name] [▶/⏸] [⏮ Restart] [⏹ Stop]
+```
+
+### Технически
+
+- `recordedCount` state в SandboxScreen — триггер re-render при каждом deploy
+  (был только `replayDeploysRef` без re-render, чип не обновлялся)
+- `quickSaveReplay()` — auto-name `Quick · t<tick>`, без модального диалога
+- `discardRecording()` — `confirm()` + сброс ref
+- `restartCurrentPlayback()` — stopPlayback → setTimeout 60ms → startReplayPlayback
+  с заново подгруженным replay по id
+- Subcomponents `MediaControlGroup` (контейнер с тонкой рамкой) и
+  `MediaButton` (hover background, aria-label из title)
+- Static import `saveReplay/loadReplay/generateReplayId` — заменяет
+  dynamic-import warning от Vite (replayStorage уже в main chunk через ReplaysTab)
+
+### UX
+
+- Pause кнопка во время playback совмещена с обычным paused state — нажатие
+  на ▶/⏸ в media controls делает то же что Pause в TransportBar
+- Stop возвращает в edit mode (через `sx.stopPlayback()`)
+- Restart перезапускает с tick=0 текущий replay (через сохранённый
+  `rt.activeReplayId`)
+- aria-label на каждой кнопке + title — keyboard/screen reader friendly
+
+---
+
 ## Stage 7.3 — Max field size 200 → 1000
 **Дата:** 2026-05-27  
 **Коммит main:** `82c0510` · **Коммит gh-pages:** `35b21ef`  
