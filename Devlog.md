@@ -5,6 +5,65 @@
 
 ---
 
+## Stage 8 · Day 2 — mvp-server boilerplate ✓
+**Дата:** 2026-05-28  
+**Коммит:** `84682aa` · tag `day-2-stage8-complete`  
+**Тесты:** **161/161 ✓** (89 web + 49 core + 23 mvp-server)
+
+### Что сделано
+
+Новый workspace package **`@langton/mvp-server`** в `langton-arena-backend/services/mvp-server/`. Временный (до Stage 10 миграции в ws-gateway+game-worker).
+
+### Файлы
+
+| Файл | Назначение |
+|------|-----------|
+| `src/main.ts` | Entry point, signals (SIGINT/SIGTERM) → graceful shutdown |
+| `src/server.ts` | `MvpServer` class — WS listener, Set\<Connection\> tracking, start/stop |
+| `src/connection.ts` | `Connection` class — `clientId` (UUID), `locale`, `roomCode`, safe send/sendError/close |
+| `src/router.ts` | `routeMessage(conn, raw)` — JSON.parse → `isClientMessage` shape check → `dispatch()` |
+| `src/messages.ts` | Все 10 WS message types из spec §4.2 + 12 ERROR_CODES + type guards |
+| `src/i18n.ts` | 10 locales × 12 codes = **120 переведённых строк** (en/ru/uk/de/es/fr/zh/ja/ko/pt) |
+| `tests/i18n.test.ts` | 5 tests — coverage check, fallback chain, normalizeLocale |
+| `tests/router.test.ts` | 11 tests — все error paths, ping/pong, deploy/set_ready без room |
+| `tests/server.test.ts` | 7 integration tests — real WS client, multi-connection, server.stop() |
+
+### Handlers (stubs пока)
+
+| Type | Behavior |
+|------|----------|
+| `join_room` | setLocale + ack `room_joined` (Day 3 добавит Room state) |
+| `leave_room` | clear `roomCode` |
+| `set_ready` | NOT_IN_ROOM error если нет roomCode (Day 3) |
+| `deploy` | MATCH_NOT_ACTIVE error (Day 5) |
+| `ping` | **полностью работает** — pong с serverT |
+
+### Важная мелочь
+
+`@langton/core` `package.json`: `main`/`types` указывали на `dist/` который не построен в workspace dev mode. Изменено на `src/index.ts` + добавлен `exports` map — теперь `tsc` находит types без build step.
+
+### Команды
+
+```bash
+pnpm test:mvp                # 23/23
+pnpm dev:mvp                 # tsx watch на http://localhost:8080
+pnpm test                    # 161 total
+
+cd langton-arena-backend/services/mvp-server
+pnpm dev                     # альтернатива
+```
+
+### Engine import — работает
+
+```ts
+import { stepLangton, makeLangtonState, SandboxConfig } from '@langton/core';
+// pnpm symlink → langton-arena-backend/core/src/index.ts
+```
+
+Это критично для Day 4-5 когда mvp-server начнёт реально тикать matches.
+
+---
+
 ## Stage 8 · Day 1 — Engine → @langton/core workspace ✓
 **Дата:** 2026-05-28  
 **Коммит:** `686f28d` · tags: `pre-day-1-stage8`, `day-1-stage8-complete`  
