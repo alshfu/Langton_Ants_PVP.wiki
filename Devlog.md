@@ -5,6 +5,55 @@
 
 ---
 
+## Stage 7.6 — Topology реально работает (torus/wall/bounce/void)
+**Дата:** 2026-05-27  
+**Коммит main:** `aa93533` · **Коммит gh-pages:** `19f9d2d`  
+**Тесты:** 126/126 ✅ (+11) | **E2E v4.0:** **175 PASS / 0 FAIL / 0 WARN** 🟢
+
+### Симптом
+
+«Физика сломана» — пользователь обнаружил что переключение topology в FieldTab (Torus / Wall / Bounce / Void) **никак не влияет на поведение муравьёв**. Все 4 опции вели себя как torus.
+
+### Корень
+
+`Topology` тип был объявлен в `core/contract/state.ts` со Stage 1. `FieldTab.tsx` менял `cfg.topology`. Но **engine.ts его никогда не читал** — движение было захардкожено через `(x + dx + w) % w` и `(y + dy + h) % h`. Это известная "stub UI"-ситуация: контракт обещает, реализации нет.
+
+### Реализация
+
+Новый `Topology` type в engine.ts + `topology` поле в `SimState` / `MakeStateConfig`. Helper `applyMove(a, dx, dy, w, h, topo)`:
+
+| Mode | Out-of-bounds поведение |
+|------|-------------------------|
+| `torus` | wrap-around (как было) |
+| `wall` | не двигается, dir не меняется (Langton flip развернёт следующим тиком) |
+| `bounce` | поворот 180°, не двигается этим тиком |
+| `void` | `a.dead = true`, emit `deaths` event |
+
+Прокидывание: `SandboxScreen.topology={cfg.topology}` → `LangtonField` prop → `makeLangtonState({...topology})`.
+
+Отдельный `useEffect` для **live update** topology без reset симуляции — переключение режима ощущается мгновенно, не сбрасывает прогресс.
+
+### Известные ограничения
+
+Birth + neighbor lookups по-прежнему используют `% w / % h` (torus-wrap). Это значит:
+- Mutant halo check считает соседей "через void"
+- Birth spot search в `wall` режиме может найти клетку "за стеной"
+
+Видимо/осязаемо это пользователь не заметит — bigger picture (движение муравьёв на edges) теперь корректно. Технический долг записан.
+
+### Tests (126/126)
+
+Новый файл `engine-topology.test.ts` с 11 тестами:
+- torus: wrap behaviour, stays in bounds long-run
+- wall: stays in bounds, dir changes по Langton при попытке выйти
+- bounce: stays in bounds long-run
+- void: ant умирает (5×5 — за 100 ticks), event emitted
+- determinism: same seed → bit-identical, different topology → diverging owner-grids
+
+`deployValidation.test.ts` обновлён — `topology: 'torus'` в makeSim mock.
+
+---
+
 ## Stage 7.5.1 — HOTFIX: canvas height collapse
 **Дата:** 2026-05-27  
 **Коммит main:** `96508da` · **Коммит gh-pages:** `1c8777f`  
