@@ -5,6 +5,39 @@
 
 ---
 
+## Stage 7.8 — REC chip vivid red (не disabled grey)
+**Дата:** 2026-05-27  
+**Коммит main:** `ea69fd8` · **Коммит gh-pages:** `8fdd6d6`  
+**Тесты:** 138/138 ✅ | **E2E v4.0:** 175 PASS / 0 FAIL / 0 WARN 🟢
+
+### Симптом
+
+Пользователь после 7.7 fix всё равно «не видит» кнопки. Скриншот через playwright показал что они есть, но:
+- chip "⚪ REC ready" — pale серый (color #888)
+- Save кнопка — color #666 outline (выглядела disabled)
+- Discard — то же
+
+Визуально они смешивались с обычными status chips и выглядели как **disabled placeholders, а не интерактивные controls**.
+
+### Фикс
+
+Убрал отличие "ready/recording" — теперь:
+- Чип **всегда** `🔴 REC · N` filled красным `#FF453A`
+- 💾 Save **всегда** в `T.accent` (жёлтый/выделенный)
+- 🗑 **всегда** в `T.danger` (красный outline)
+
+Когда `recordedCount === 0` — Save показывает toast "Need at least 1 deploy to save", не визуально mute'ясь. Это OBS-style: индикатор записи горит, даже если данных пока нет.
+
+### Where they are
+
+Top-bar, справа: после chips «live / tick / TPS / Np · X ants» → группа с тонкой рамкой:
+`[🔴 REC · 0] [💾 Save] [🗑]`
+
+В playback mode та же группа становится:
+`[🎬 Replay name] [▶/⏸] [⏮] [🔂 Loop] [⏹]`
+
+---
+
 ## Stage 7.7 — REC controls всегда видны + comprehensive physics tests
 **Дата:** 2026-05-27  
 **Коммит main:** `b5f9fd2` · **Коммит gh-pages:** `0973941`  
