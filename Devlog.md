@@ -5,6 +5,64 @@
 
 ---
 
+## Stage 7.7 — REC controls всегда видны + comprehensive physics tests
+**Дата:** 2026-05-27  
+**Коммит main:** `b5f9fd2` · **Коммит gh-pages:** `0973941`  
+**Тесты:** **138/138** ✅ (+12 от 126) | **E2E v4.0:** **175 PASS / 0 FAIL / 0 WARN** 🟢
+
+### UX fix — REC controls видимость
+
+Раньше REC chip + Save/Discard показывались только когда `recordedCount > 0`. Это значит: для просмотра кнопок нужно было сначала сделать deploy. А deploy требует `reserveMode: true` пресет (3 из 26) + ждать пока bag наполнится + activate deploy mode + кликнуть. Reasonable user видел Run mode без любых индикаторов записи и думал «куда делись кнопки».
+
+Теперь в run mode **всегда** видна группа controls:
+- **0 deploys**: `⚪ REC ready` серый chip + `💾 Save` / `🗑` в muted стиле (kosher)
+- **≥1 deploy**: `🔴 REC · N deploys` красный filled chip + active buttons
+
+### Comprehensive physics tests — engine-physics.test.ts (+12)
+
+Покрывают то что не было в существующих файлах (engine/stage2/stage5/stage6/topology):
+
+**HP & combat:**
+- 2 ants collide → damage cap = −1 HP каждому
+- damageCapEnabled=false → накопительный урон (3 врага = −3 HP, все умирают)
+- hpEnabled=false → collision logged но HP не меняется
+- collisionCooldownTicks: immunity frames блокируют повторный damage
+- death event эмитится когда hp ≤ 0
+- dead ant не двигается на следующих тиках
+
+**Movement determinism:**
+- Langton highway на одиночном муравье после 10K ticks (smoke)
+- bit-identical через 1000 ticks при том же seed + config
+- owner-grid обновляется при движении
+- captures event эмитится при смене owner (нейтральная клетка → owned)
+
+**Topology × movement interplay:**
+- void: ant на 3×3 умирает за <50 ticks
+- wall: 1000 ticks — никогда не выходит за bounds
+
+### Стейт всех физик/механик
+
+| Категория | Тестов | Файл |
+|-----------|--------|------|
+| Engine basics | 6 | `engine.test.ts` |
+| Birth / hybrid / wild | 9 | `engine-stage2.test.ts` |
+| Mutations (halo/mirror/path) | 6 | `engine-stage5.test.ts` |
+| Reserve mode | 5 | `engine-stage6.test.ts` |
+| **Topology (torus/wall/bounce/void)** | **11** | `engine-topology.test.ts` |
+| **HP / combat / determinism / capture** | **12** | `engine-physics.test.ts` |
+| Spawn patterns | 10 | `spawnPatterns.test.ts` |
+| Highlights (5 algorithms) | 15 | `computeHighlights.test.ts` |
+| Match result (5 win conditions) | 13 | `computeMatchResult.test.ts` |
+| Deploy validation (3 rules) | 12 | `deployValidation.test.ts` |
+| Replay playback (bit-identical) | 9 | `replayPlayback.test.ts` |
+| Replay storage (CRUD + FIFO) | 10 | `replayStorage.test.ts` |
+| URL share / JSON import | 14 | `urlShare.test.ts` |
+| localStorage versioned | 6 | `storage.test.ts` |
+
+**ИТОГО: 138/138** + E2E v4.0 на проде 175 PASS / 0 FAIL / 0 WARN.
+
+---
+
 ## Stage 7.6 — Topology реально работает (torus/wall/bounce/void)
 **Дата:** 2026-05-27  
 **Коммит main:** `aa93533` · **Коммит gh-pages:** `19f9d2d`  
