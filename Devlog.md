@@ -5,6 +5,86 @@
 
 ---
 
+## Stage 8 · Day 7 — MatchScreen lobby ✓
+**Дата:** 2026-05-28  
+**Коммит:** `59c6a6c` · tag `day-7-stage8-complete`  
+**Тесты:** **268/268 ✓** (94 web + 88 core + 86 mvp-server)
+
+### Что появилось
+
+**Router читает `?room=` из URL** → автоматически переключает на MatchScreen. URL не очищается (можно делиться).
+
+**MatchScreen** — полностью переписан из placeholder. 6 phases:
+- `connecting` — spinner, открывается WS
+- `lobby` — список игроков, ready toggle, share URL ✓ Day 7
+- `countdown` — большая цифра 3 (stub, Day 8 real)
+- `playing` — placeholder (Day 8)
+- `finished` — placeholder (Day 11)
+- `error` — emoji + message + back
+
+### WS integration
+
+```ts
+new WSClient({
+  url: getWsUrl(),  // env VITE_WS_URL → localhost:8080 dev → same-host:8080 prod
+  onMessage: (msg) => {
+    switch (msg.type) {
+      case 'room_joined':    setClientId, setPlayers, setPhase('lobby')
+      case 'room_updated':   setPlayers
+      case 'match_starting': setPhase('countdown')
+      case 'match_started':  setPhase('playing')
+      case 'match_ended':    setPhase('finished')
+      case 'error':          setErrorText; ROOM_FULL/NOT_FOUND → setPhase('error')
+    }
+  },
+  onClose / onError → setPhase('error'),
+});
+ws.connect()
+  .then(() => ws.send({ type: 'join_room', roomCode, nickname, locale }))
+  .catch(err => setPhase('error'));
+```
+
+Cleanup: `disconnect()` при unmount.
+
+### Lobby UI
+
+| Элемент | Поведение |
+|---------|-----------|
+| Top bar | back, "PvP Match", room chip, phase chip, **👤 nickname** |
+| Player slot × 2 | me + opponent, dashed border если empty, solid если present, green если ready |
+| Ready button | toggle send `set_ready` |
+| Share block | URL в monospace boxe + Copy button (если opponent отсутствует) |
+
+### Nicknames lib (новый)
+
+```ts
+generateNickname()   // BraveAnt-42 pattern
+getOrCreateNickname() // localStorage persist
+setStoredNickname(s)  // manual override
+```
+
+3 tests: pattern, persistence, override.
+
+### Tests (+3)
+
+| Слой | Δ |
+|------|---|
+| Frontend | 94 (+3 nicknames) |
+| @langton/core | 88 |
+| @langton/mvp-server | 86 |
+| TOTAL | **268/268** (+3) |
+
+Build: 149 KB JS bundle (+9 KB MatchScreen + nicknames).
+
+### Day 8 prep
+
+- Implement `playing` phase: render LangtonField с server-provided config + seed
+- Engine не запускает свой tick loop — управляется server's match_tick events
+- Деплои через `wsRef.current.send({ type: 'deploy', x, y, tick })`
+- Real countdown с reverse-counter из match_starting.countdownMs
+
+---
+
 ## Sandbox · Multi-grid {3,6} + {6,3} ✓ (sidequest)
 **Дата:** 2026-05-28  
 **Коммиты:** `d0c003a` engine · `754bd6a` renderer+UI · `5a9887a` gh-pages  
