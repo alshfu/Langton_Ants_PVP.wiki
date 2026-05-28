@@ -5,6 +5,67 @@
 
 ---
 
+## Stage 8 · Day 9 — Server-driven ticks + deploy click ✓
+**Дата:** 2026-05-28  
+**Коммит:** `a22be42` · tag `day-9-stage8-complete`  
+**Тесты:** **282/282 ✓** (94 web + **102** core + 86 mvp-server)
+
+### Что сделано
+
+**Engine переключён на server-driven.** В playing phase `LangtonField` запускается с `paused=true` — внутренний raf-цикл отключён. Каждый `match_tick` от сервера инкрементирует `stepSignal`, LangtonField делает ровно `delta` шагов чтобы догнать server's tick. Bit-identical с сервером благодаря shared engine.
+
+**Pending deploys timeline.** При получении `match_tick.deploys` они индексируются в `pendingDeploysByTickRef: Map<tick, DeployAction[]>`. Когда `LangtonField.onTick` вызывает callback после step (`sim.tick` уже поднялся), мы достаём deploys из map и применяем через shared `applyDeployAction`. GC старше `tick - 5`.
+
+**Click на канвас → deploy сообщение.** `deployMode=true` для своего slot'а, `onDeployClick(x, y)` отправляет `{type:'deploy', tick: currentTickRef.current, x, y}` через WS. Сервер валидирует через `canDeploy`, queue'ит на next tick, echo'ит в `match_tick.deploys`.
+
+### Shared `applyDeployAction()` в `@langton/core`
+
+```ts
+// core/src/lib/applyDeploy.ts
+export function applyDeployAction(
+  sim: SimState,
+  action: DeployAction,
+  config: SandboxConfig,
+): boolean {
+  const player = config.players[action.playerIdx];
+  if (!player) return false;
+  const ruleStr = LA_RULES[player.ruleId] ?? LA_RULES.classic!;
+  const ant: Ant = {
+    id: `${player.id}_deploy_${sim.tick}_${action.x}_${action.y}`,
+    owner: action.playerIdx,
+    x: action.x, y: action.y, dir: 0,
+    rule: ruleStr,
+    hp: player.startHp, maxHp: player.startHp,
+    lastDamageTick: sim.tick - 9999,
+    bornAt: sim.tick,
+  };
+  sim.ants.push(ant);
+  return true;
+}
+```
+
+Без валидации (caller проверяет canDeploy при необходимости). Server валидирует в `Match.validateAndQueueDeploy`; client доверяет server'у (apply из `match_tick.deploys` без локальной проверки).
+
+**Удаление duplicate кода:** `Match.applyDeploy` сократился с 30 строк до 4 — теперь только race-safe `canDeploy` + delegate в `applyDeployAction`.
+
+### Тесты (7 новых в `applyDeploy.test.ts`)
+
+- координаты из action
+- rule из player.ruleId
+- hp/maxHp = startHp
+- bornAt = sim.tick
+- false если playerIdx out of range
+- детерминизм: одинаковый action → одинаковый ant
+- два deploy в один тик → разные ID
+
+### Следующие шаги
+
+- Day 10: client-side prediction (optimistic deploy на client до server echo)
+- Day 11-15: stability, reconnect, edge cases
+- Day 16-20: polish
+
+---
+
 ## Stage 8 · Day 8 — Countdown + playing с LangtonField ✓
 **Дата:** 2026-05-28  
 **Коммит:** `67082e2` · tag `day-8-stage8-complete`  
