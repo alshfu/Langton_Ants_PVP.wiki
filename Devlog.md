@@ -5,6 +5,98 @@
 
 ---
 
+## Stage 8 · Day 4 — Match lifecycle ✓
+**Дата:** 2026-05-28  
+**Коммит:** `d105699` · tag `day-4-stage8-complete`  
+**Тесты:** **211/211 ✓** (89 web + 49 core + 73 mvp-server)
+
+### Что работает прямо сейчас (полный flow)
+
+```
+Client A: join_room → ack
+Client B: join_room → A видит room_updated с 2 игроками
+A: set_ready(true) → broadcast room_updated
+B: set_ready(true) → broadcast room_updated
+  ↓ (allReady → startMatchCountdown)
+SERVER: match_starting { config, seed, matchId, countdownMs: 3000 }
+  ↓ ждём 3 сек
+SERVER: match_started { matchId, startedAt, serverEngineVersion: '0.1.0' }
+  ↓ tick loop @ 10 TPS (100ms)
+SERVER: match_tick { tick: 1, deploys: [] }   ← каждый тик обоим клиентам
+SERVER: match_tick { tick: 2, deploys: [] }
+        ... (300 ticks ≈ 30 секунд)
+SERVER: match_ended { result: { finished: true, reason: 'time_expired',
+                                winnerId: null, finishedAtTick: 300 } }
+```
+
+### Новые модули
+
+| Файл | Назначение |
+|------|-----------|
+| `src/matchConfig.ts` | `defaultMatchConfig(seed): SandboxConfig` — 60×60, 2p×3 ants, halo mutation, time win 300 tick. `PVP_MAX_FIELD=200`. `SERVER_ENGINE_VERSION='0.1.0'`. |
+| `src/match.ts` | `Match` class — `makeLangtonState` из `@langton/core`, `setInterval` tick loop, broadcast `match_tick`, win condition check, `endWith()` для force-end |
+| `src/serverContext.ts` | DI bundle: rooms + matchCountdownMs + matchTickIntervalMs + seedFn + matchIdFn. Test override на ms timing. |
+| `src/matchLifecycle.ts` | `startMatchCountdown` / `cancelMatchCountdown` / `endActiveMatch` helpers |
+
+### Room теперь
+
+```ts
+class Room {
+  players: Connection[]      // ≤2
+  status: 'lobby' | 'countdown' | 'playing' | 'finished'
+  activeMatch: Match | null  // ← Day 4
+  countdownHandle: NodeJS.Timeout | null  // ← Day 4
+}
+```
+
+### Router изменения
+
+- Принимает `ServerContext` вместо `RoomManager` — даёт доступ к timing settings
+- `handleSetReady` → если `room.allReady()` → `startMatchCountdown(room, ctx)`
+- `leaveCurrentRoom` теперь обрабатывает:
+  - Если есть `activeMatch` → `endActiveMatch` с winnerIdx = другой игрок, reason `opponent_disconnected`
+  - Если `status === 'countdown'` → `cancelMatchCountdown`
+  - Удаление пустого room из manager
+- Anti-race защита: `set_ready` игнорируется если room.status ≠ 'lobby'
+
+### Server.stop()
+
+Теперь сначала останавливает **все active matches** + clear countdown timeouts (предотвращает leak Node intervals после shutdown). Раньше это могло держать процесс открытым.
+
+### Тесты (+20 от Day 3)
+
+**`tests/match.test.ts`** (новый, 13 тестов):
+- helper coverage: `buildAntsFromConfig`, `buildBirthConfig`
+- Lifecycle: ctor → start → tick → stop → endWith
+- Time win condition triggers `match_ended`
+- **Детерминизм**: same seed → identical `sim.owner` через N ticks (proof of concept для Day 19 bit-deterministic verification)
+- Error paths: double start, start after finish
+
+**`tests/server.test.ts`** (+7 integration):
+- match_starting broadcast (config + seed + matchId)
+- countdown 30ms → match_started (engine version в payload)
+- match_started → match_tick broadcasts
+- time win → match_ended reason='time_expired'
+- un-ready во время countdown игнорируется
+- disconnect во время countdown → cancel + partner stays in lobby
+- disconnect во время match → match_ended winnerId = другой
+
+### Acceptance ТЗ Day 4
+
+> Day 4: Match lifecycle. match_starting → match_started → tick loop → match_ended. **5+ tests**.
+
+✓ Все 4 фазы lifecycle работают. ✓ Disconnect cleanup. ✓ Time win condition. ✓ **20 новых тестов** (73 total mvp-server).
+
+### Day 5 prep
+
+- Real `deploy` handler: `canDeploy` validation + queue
+- `match.tick()` apply queued deploys, добавить в match_tick `deploys` array
+- `match.deployTimeline.push(action)` — для replay (Day 12)
+- Field size 200×200 check
+- 5+ tests на deploy validation
+
+---
+
 ## Stage 8 · Day 3 — Room logic + nicknames ✓
 **Дата:** 2026-05-28  
 **Коммит:** `556c0e0` · tag `day-3-stage8-complete`  
