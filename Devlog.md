@@ -5,6 +5,84 @@
 
 ---
 
+## Stage 8 · Day 6 — Frontend WSClient ✓ **(Week 2 starts)**
+**Дата:** 2026-05-28  
+**Коммит:** `ce6f928` · tag `day-6-stage8-complete`  
+**Тесты:** **238/238 ✓** (91 web + 61 core + 86 mvp-server)
+
+### Что сделано
+
+**Protocol types переехали в `@langton/core`** (`src/protocol/stage8.ts`):
+
+```ts
+// @langton/core export:
+PlayerInfo, ClientMessage, ServerMessage, ErrorCode, ERROR_CODES, isClientMessage
+```
+
+И client (`WSClient`) и server (`mvp-server`) теперь используют **те же types** из shared workspace package. Гарантия что протокол совпадает.
+
+`mvp-server/src/messages.ts` стал barrel re-export — все existing imports продолжают работать без изменений.
+
+### `WSClient` (`langton-arena-web/src/lib/wsClient.ts`, ~180 строк)
+
+```ts
+const client = new WSClient({
+  url: 'ws://localhost:8080',
+  onMessage: (msg) => {
+    switch (msg.type) {
+      case 'room_joined': ...
+      case 'match_tick':  ...
+    }
+  },
+  onStateChange: (s) => setUIState(s),
+});
+
+await client.connect();
+client.send({ type: 'join_room', roomCode: 'abc', nickname: 'Brave', locale: 'en' });
+```
+
+**API:**
+- `connect(): Promise<void>` — resolves когда WS open, **idempotent** (повторный вызов вернёт текущий promise)
+- `send(msg): boolean` — JSON serialize, no-op если не open (returns false)
+- `disconnect(code?, reason?): void` — idempotent cleanup
+- `state: 'idle'|'connecting'|'open'|'closed'` — для UI индикатора
+- `isOpen: boolean`, `url: string`
+
+**Auto-reconnect skeleton:**
+- `autoReconnect: false` default (Stage 8 MVP — disconnect = match ends)
+- Если `true`, после close (был open) → `setTimeout(reconnectDelayMs)` → новый connect
+- Stage 9 будет: exponential backoff, retry counter, max attempts
+
+**`websocketCtor` inject** — для тестов с MockWebSocket вместо native.
+
+### Тесты (+14 в frontend)
+
+**`src/lib/wsClient.test.ts`** с `MockWebSocket` class:
+
+| Группа | Tests | Что |
+|--------|-------|-----|
+| Basic | 5 | initial idle, connect→open, idempotent connect, send serializes, send drops if not open |
+| Messages | 3 | onMessage с parsed JSON, malformed JSON → console.warn, missing type → ignore |
+| Lifecycle | 4 | onStateChange transitions, onClose с code+reason, disconnect closes, connect failed → reject |
+| Auto-reconnect | 2 | skeleton off by default (no reconnect), on=true → setTimeout создаёт new WS |
+
+### Сейчас на руках
+
+- ✅ Backend (Week 1): WS server :8080, room/match/deploy logic, deterministic engine via `@langton/core`
+- ✅ Frontend WSClient (Day 6): type-safe wrapper над native WebSocket
+- ⏳ Frontend MatchScreen UI (Day 7-8): connecting → lobby → countdown → playing → finished
+- ⏳ Client-side prediction (Day 10)
+
+### Day 7 prep
+
+- `MatchScreen.tsx`: 6 phases (connecting/lobby/countdown/playing/finished/error)
+- Routing: `/?room=abc123` → MatchScreen с roomCode из URL
+- Lobby UI: player list, ready toggle, share URL, share QR
+- Используем `WSClient` для connect + send/receive
+- i18n strings для всех UI labels (10 локалей)
+
+---
+
 ## Stage 8 · Day 5 — Deploy validation + queue ✓ **(Week 1 complete)**
 **Дата:** 2026-05-28  
 **Коммит:** `508a256` · tag `day-5-stage8-complete`  
