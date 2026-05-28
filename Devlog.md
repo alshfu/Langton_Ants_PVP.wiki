@@ -5,6 +5,72 @@
 
 ---
 
+## Stage 8 · Day 10 — Client-side prediction + ghost overlays ✓
+**Дата:** 2026-05-28  
+**Коммит:** `dca500a` · tag `day-10-stage8-complete`  
+**Тесты:** **308/308 ✓** (**120** web + 102 core + 86 mvp-server)
+
+### Что сделано
+
+**Optimistic UI: instant ghost при click.** Раньше: click → 100-300ms ожидание server echo → ant появляется. Теперь: click → ghost мгновенно (пульсирующий полупрозрачный квадрат в цвете игрока с пунктирной обводкой) → 100-300ms спустя server echo → real ant заменяет ghost (engine state не диверджит). Воспринимается как zero-latency despite network round-trip.
+
+**Reconciliation в 3 ветках:**
+
+1. **Confirm** (`match_tick.deploys` содержит наш deploy) → ghost удаляется по (`playerIdx`, `x`, `y`). FIFO при дубликатах.
+2. **Reject** (`error('INVALID_DEPLOY'|'INPUT_TOO_OLD')` с context) → ghost rollback + toast с локализованным error message (2.2s).
+3. **GC timeout** (ghost старше 30 ticks = 3 секунды @ 10 TPS) → silent rollback. Защита от lost packets / network glitches.
+
+### Protocol extension
+
+```ts
+// core/src/protocol/stage8.ts
+| { type: 'error'; code: string; message: string; locale: string;
+    /** Day 10: контекст rejected действия — для CSP reconciliation. */
+    context?: { x?: number; y?: number; tick?: number } };
+```
+
+Server в `Connection.sendError(code, context?)` сериализует context только когда передан. Router заполняет его для INVALID_DEPLOY/INPUT_TOO_OLD так что client может точно сопоставить error с конкретным pending ghost.
+
+### Чистые функции в `@lib/clientPrediction`
+
+```ts
+makeGhost(x, y, playerIdx, sentAtTick) → Ghost
+addGhost(ghosts, ghost) → Ghost[]
+reconcileGhosts(ghosts, confirmedDeploys) → Ghost[]
+rejectGhost(ghosts, myPlayerIdx, context) → { ghosts, removed }
+gcStaleGhosts(ghosts, currentTick, maxAgeTicks?) → Ghost[]
+```
+
+**Same-reference optimization:** если ничего не изменилось → возвращается тот же `Ghost[]` reference. React видит no-op и не делает re-render.
+
+### LangtonField rendering
+
+Новый prop `ghostDeploys?: Array<{ x, y, playerIdx }>`. Render между deploy hover-подсветкой (4.7) и ant'ами (5):
+- Цвет игрока из palette (alpha 25% fill)
+- Пульсация: `0.55 + 0.25 * sin(t/180)` — мягкий pulse без отвлечения
+- Dashed выраженный outline (lineWidth `cellSize * 0.12`)
+- При confirmation реальный ant поверх ghost'а — плавный transition
+
+### Тесты (26 новых в `clientPrediction.test.ts`)
+
+- `makeGhost`: уникальность ID
+- `addGhost`: immutable + порядок
+- `reconcileGhosts`: пустой → same reference; matching по (playerIdx,x,y); FIFO при дубликатах; batch deploys
+- `rejectGhost`: matching → removed; null myPlayerIdx → no-op; context без x → no-op
+- `gcStaleGhosts`: cutoff inclusive; default 30 ticks; empty → same reference
+- 4 integration scenarios: full lifecycle confirm/reject/GC/partial
+
+**Bonus:** race-tolerant fix для `deploy.test.ts` flake — поиск нового ant по `bornAt` вместо координат (раньше ant мог сдвинуться за 30ms wait и find(x,y) возвращал undefined).
+
+### Следующие шаги
+
+- Day 11: финальный banner на match_ended (winner highlight)
+- Day 12: replay saving для PvP матчей (deployTimeline уже накапливается)
+- Day 13-15: reconnect, edge cases, stability
+- Day 16-20: polish
+
+---
+
 ## Stage 8 · Day 9 — Server-driven ticks + deploy click ✓
 **Дата:** 2026-05-28  
 **Коммит:** `a22be42` · tag `day-9-stage8-complete`  
