@@ -5,6 +5,68 @@
 
 ---
 
+## Stage 8 · Day 11 — Match end banner + winner по territory ✓
+**Дата:** 2026-05-28  
+**Коммит:** `6daf8b6` · tag `day-11-stage8-complete`  
+**Тесты:** **318/318 ✓** (120 web + **112** core + 86 mvp-server)
+
+### Что сделано
+
+**Server-side winner determination.** При `time_expired` сервер больше не объявляет автоматическую ничью — считает clays по `sim.owner` (Uint8Array длиной w×h, значения 1..N+1 = playerIdx+1) и определяет лидера. Если cells равны — `winnerId=null` + reason `time_expired_tie`. Иначе winnerId = player с большинством + reason `time_expired`.
+
+**MatchResult расширен.** Optional поле `territory: Array<{ playerId, playerName, cells, pct }>` отправляется в `match_ended` — sorted desc by cells. Для backward compat — поле необязательное (sandbox-only mode оставляет его undefined).
+
+### Shared `computeTerritory` / `computeWinnerByTerritory` в `@langton/core`
+
+```ts
+computeTerritory(sim, players) → TerritoryEntry[]
+// проход по sim.owner, count[playerIdx]++, возвращает в порядке players[]
+
+computeWinnerByTerritory(sim, players) → { winnerIdx, territory }
+// sort desc, при равенстве [0]==[1].cells → winnerIdx=null (tie)
+// stable: при равенстве — меньший индекс игрока первым
+```
+
+### Client `FinishedView` компонент
+
+Большой animated banner (64px, JetBrains Mono, weight 800, letter-spacing 4):
+- **VICTORY** — зелёный с glow shadow если ты лидер
+- **DEFEAT** — красный с glow если ты проиграл
+- **DRAW** — оранжевый при ничьей
+- pop-in animation: `scale(0.6) → 1.08 → 1.0` за 350ms
+
+**Territory breakdown card** (главное содержимое):
+- Color swatch (14×14 квадрат с player color)
+- Player name + `(you)` tag для своего slot'а + `★` для winner'а
+- pct (`42.7%`) + cells (`1,234` с локализованной форматировкой)
+- Bold для моей строки, muted для оппонента
+
+**Reason chip** — локализовано:
+- `time_expired` → "Time expired — territory leader wins"
+- `time_expired_tie` → "Time expired — territory tied"
+- `forced` → "Opponent disconnected"
+
+**Meta + actions:**
+- Chips: `tick: 1500` + 📼 Replay link (если replayUrl присутствует)
+- Two buttons: ← Back to menu (ghost) + Play again → (primary, currently routes to menu — Day 13+ может добавить proper rematch flow)
+
+### Тесты (+10 в core)
+
+**`computeTerritory`** (4 теста): empty field, single-player coverage, порядок players, owner за границей players.
+
+**`computeWinnerByTerritory`** (6 тестов): player0 wins, player1 wins, equal → tie, all neutral → tie, sorted desc, 3+ players.
+
+**Updated `match.test.ts time_win`:** теперь проверяет shape `reason: /^time_expired/` + `territory.length === 2` вместо устаревшей `winnerId === null`.
+
+### Следующие шаги
+
+- Day 12: replay saving для PvP матчей (deployTimeline уже накапливается на сервере)
+- Day 13: reconnect (resume token, replay state до текущего tick'а)
+- Day 14-15: edge cases, stability, rate limiting
+- Day 16-20: polish
+
+---
+
 ## Stage 8 · Day 10 — Client-side prediction + ghost overlays ✓
 **Дата:** 2026-05-28  
 **Коммит:** `dca500a` · tag `day-10-stage8-complete`  
