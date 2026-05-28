@@ -5,6 +5,111 @@
 
 ---
 
+## Stage 8 · Day 13 — Reconnect with resume token + grace period ✓
+**Дата:** 2026-05-28  
+**Коммит:** `30666f0` · tag `day-13-stage8-complete`  
+**Тесты:** **339/339 ✓** (**126** web + **120** core + **93** mvp-server)
+
+### Что сделано
+
+**Архитектурное решение:** 15-секундный grace period (по умолчанию) при disconnect mid-match вместо мгновенного forfeit. Token-based resume — каждый WebSocket Connection получает 32-hex random token, client персистит в `sessionStorage[langton.resumeToken:<roomCode>]`, шлёт в `join_room` на reconnect attempts.
+
+### Protocol extension
+
+```ts
+// ClientMessage
+{ type: 'join_room'; ...; resumeToken?: string }
+
+// ServerMessage
+{ type: 'room_joined'; ...; resumeToken: string; resumed?: boolean }
+{ type: 'match_resume_state'; matchId; tick; config; seed; deployTimeline }
+
+// PlayerInfo
+{ ...; disconnected?: boolean } // для UI оппонента
+```
+
+Новый error code `RESUME_TOKEN_EXPIRED` + переводы во всех 10 локалях (en/ru/uk/de/es/fr/zh/ja/ko/pt).
+
+### Server changes
+
+**Connection:** `resumeToken: string` (генерируется в constructor через `randomBytes(16).hex`), `disconnected: boolean`, `adoptFrom(old)` — копирует state со старого Connection при resume swap.
+
+**Room:** `graceTimers: Map<resumeToken, NodeJS.Timeout>`, `findDisconnectedByToken(token)`, `liveCount()`, `broadcast` пропускает disconnected, `getPlayerInfos` exposes disconnected flag.
+
+**ServerContext + MvpServer:** `graceDisconnectMs` option (default 15000ms, prod / 100ms tests).
+
+**router.handleConnectionClose** (новая функция): split на grace (`status='playing'`) vs immediate (`lobby` / `countdown` / `finished`). Grace path:
+1. Помечает `conn.disconnected = true`
+2. Broadcast `room_updated` → оппонент видит disconnected flag
+3. Если `room.liveCount() === 0` → cleanup сразу (никто не вернётся)
+4. Иначе запускает таймер на `graceDisconnectMs`. По истечении: `endActiveMatch('opponent_disconnected', winnerIdx)` + remove dead conn
+
+**router.handleJoinRoom:** проверяет `resumeToken` first. Если match найден в любой room → swap dead conn на нового at same slot index, cancel grace timer, send `room_joined{resumed:true}` + `match_resume_state` с полной deployTimeline.
+
+**Match.finishAndBroadcast + endActiveMatch + Server.stop:** cleanup `graceTimers` чтобы избежать stale fires после legitimate match end.
+
+### Client changes
+
+**`@lib/resumeToken`** — sessionStorage helpers keyed by roomCode:
+```ts
+getResumeToken(roomCode) → string | null
+setResumeToken(roomCode, token) → void
+clearResumeToken(roomCode) → void
+```
+sessionStorage (не localStorage) потому что closing tab = new session = fresh match (no stale token), и storage очищается на tab close → клиент не "застрянет" с orphan token который сервер уже забыл.
+
+**WSClient:** добавлен `onOpen?(reopen: boolean)` callback — fires на каждое open (включая auto-reconnect). `reopen=true` начиная со 2-го раза. Caller использует это для re-send `join_room` с сохранённым токеном без дублирования логики в .then().
+
+**MatchScreen integration:**
+- `autoReconnect: true` + `reconnectDelayMs: 1500`
+- `sendJoin()` helper — подкладывает saved token if any
+- `onOpen(reopen=true)` → `sendJoin()` + `reconnectStatus='reconnecting'`
+- `room_joined` → `setResumeToken(roomCode, msg.resumeToken)`; `resumed=true` → ждём `match_resume_state` (не переключаем phase)
+- `room_updated.players[opp].disconnected` → `reconnectStatus='opponent_away'`
+- `match_resume_state` → restore config + pre-fill `pendingDeploysByTickRef` grouped by tick + bump `stepSignal` до server tick (LangtonField fast-forward через onTick callback применит deploys на каждом sim.tick) + `setPhase('playing')` + `reconnectStatus='idle'`
+- `onClose` → больше не fatal error, ставит `reconnectStatus='reconnecting'`
+- `match_ended` / `goBack` → `clearResumeToken(roomCode)`
+
+**Reconnect overlay UI:** dim backdrop (`backdrop-filter: blur(2px)`) + spinner + локализованный текст:
+- "Reconnecting…" (я disconnect'нулся)
+- "Opponent reconnecting…" + grace hint ("If they don't return in time you win by forfeit.") (опонент disconnect'нулся)
+
+### Тесты
+
+**Web (+7):** `resumeToken.test.ts` — 6 тестов (initially null, get/set roundtrip, isolation between rooms, clear, overwrite). Plus existing tests pass.
+
+**MVP-server (+7):** new `describe('Day 13 reconnect')`:
+- room_joined содержит resumeToken (32 hex format)
+- reconnect с valid token → resumed:true + match_resume_state с tick/config/seed/deployTimeline
+- reconnect с invalid token → normal join (no resumed flag)
+- opponent видит disconnected flag в room_updated
+- reconnect → opponent видит disconnected=false снова
+- grace expire → forfeit (oppo побеждает с reason='opponent_disconnected')
+- disconnect in lobby → immediate (no grace)
+
+Updated existing `disconnect во время match → forfeit` — short `graceDisconnectMs: 50` в beforeEach чтобы не залипал на default 15s.
+
+### Готовность к live test
+
+С Day 13 готовы для **closed alpha с друзьями**:
+- ✅ Полный gameplay loop работает end-to-end
+- ✅ Optimistic UI прячет 100-200ms RTT (ghost previews)
+- ✅ Wifi-glitch tolerance: 15s grace + resume = ребут vкладки = мгновенно вернуть
+- ✅ Match end banner + replay save для post-game flow
+
+Осталось перед public deploy:
+- Server hosting (Railway / Fly.io / VPS с WSS)
+- `VITE_WS_URL` в client build
+- Optional: Day 14 rate limit для протекции от deploy spam
+
+### Следующие шаги
+
+- Day 14: rate limiting + abuse protection (5 deploys/sec per player)
+- Day 15: edge cases (countdown cancel mid-flight, server restart)
+- Day 16-20: polish, UI improvements, deploy
+
+---
+
 ## Stage 8 · Day 12 — PvP replay saving (inline payload + local save) ✓
 **Дата:** 2026-05-28  
 **Коммит:** `40bc04d` · tag `day-12-stage8-complete`  
