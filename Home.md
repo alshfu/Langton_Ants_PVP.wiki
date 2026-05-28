@@ -5,8 +5,8 @@
 
 🚀 **Живое приложение:** [alshfu.github.io/Langton_Ants_PVP](https://alshfu.github.io/Langton_Ants_PVP/)
 
-![Stage](https://img.shields.io/badge/stage-8.day11_match_banner-blue?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-318%2F318_(120%2B112%2B86)-brightgreen?style=flat-square)
+![Stage](https://img.shields.io/badge/stage-8.day12_replay_saving-blue?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-326%2F326_(120%2B120%2B86)-brightgreen?style=flat-square)
 ![Grids](https://img.shields.io/badge/grids-square_%7C_triangle_%7C_hexagonal-blue?style=flat-square)
 ![E2E](https://img.shields.io/badge/E2E_v4.0-175%20%E2%9C%85%200_fail_0_warn-brightgreen?style=flat-square)
 ![Vitals](https://img.shields.io/badge/LCP-924ms-brightgreen?style=flat-square)

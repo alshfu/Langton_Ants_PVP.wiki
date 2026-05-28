@@ -5,6 +5,93 @@
 
 ---
 
+## Stage 8 · Day 12 — PvP replay saving (inline payload + local save) ✓
+**Дата:** 2026-05-28  
+**Коммит:** `40bc04d` · tag `day-12-stage8-complete`  
+**Тесты:** **326/326 ✓** (120 web + **120** core + 86 mvp-server)
+
+### Что сделано
+
+**Архитектурное решение:** mvp-server WS-only (без HTTP), поэтому вместо отдельного endpoint `/api/replays/:id.json` (требовал бы fastify + CORS + auth) — payload Replay летит **inline** в `match_ended` message. PvP MVP deployTimeline обычно < 50 entries → payload ~2KB, в пределах нормы для WebSocket frame.
+
+### Shared `buildReplayFromMatch` в `@langton/core`
+
+```ts
+// core/src/lib/buildReplay.ts
+buildReplayFromMatch({ matchId, config, deployTimeline, finishedAtTick, name?, createdAt?, presetName? })
+  → Replay {
+      version: 1,
+      metadata: { id: 'pvp-<matchId>', name, createdAt, durationTicks, deployCount, presetName? },
+      config,
+      deployTimeline: [...timeline] // defensive copy
+    }
+```
+
+Defensive copy timeline'а гарантирует что замороженный replay не диверджит если server мутирует timeline после finish. Format совместим с существующим sandbox replay storage (`@lib/replayStorage`).
+
+### Protocol extension
+
+```ts
+| { type: 'match_ended'; result: MatchResult; replayUrl: string;
+    /** Day 12: inline payload — client сохраняет в local storage без HTTP. */
+    replay?: Replay }
+```
+
+`replayUrl` остаётся для legacy compat, но теперь deprecated.
+
+### Server `Match.finishAndBroadcast`
+
+```ts
+const replay = buildReplayFromMatch({
+  matchId, config, deployTimeline,
+  finishedAtTick: result.finishedAtTick,
+});
+this.room.broadcast({ type: 'match_ended', result, replayUrl, replay });
+```
+
+### Client `FinishedView` расширен
+
+**Save replay button** — toggling state machine:
+- `idle` → `💾 Save replay` (primary)
+- `saved` → `✓ Saved!` (ghost disabled)
+- `duplicate` → `✓ Already saved` (если replay с этим id уже в storage)
+- `evicted` → `✓ Saved (FIFO evict)` (REPLAYS_LIMIT=30 → старейший выбит)
+
+**Open in Sandbox button** — idempotent save + navigation:
+```ts
+saveReplay(replay); // no-op если duplicate
+window.location.href = `${BASE_URL}?replay=${encodeURIComponent(replay.metadata.id)}`;
+```
+
+Router.tsx уже читает `?replay=` и переключает на Sandbox в playback mode.
+
+**🎬 chip** показывает `deployCount` для quick visual feedback.
+
+**Replay hint footer:** "Replay stored locally — Sandbox → Replays to play back."
+
+### Тесты (+8 в core, +1 в mvp-server)
+
+**`buildReplay.test.ts`** (8 тестов):
+- Базовая структура (version + metadata + config + deployTimeline)
+- Defensive copy (timeline не shared reference)
+- Default name из matchId
+- Explicit name override
+- createdAt default = now
+- createdAt override
+- presetName опционально
+- Empty deployTimeline → deployCount=0
+
+**`match.test.ts` time_win extended:** валидирует `ended.replay` shape (`version === 1`, metadata.id prefix 'pvp-', durationTicks ≥ 5, config.seed match).
+
+### Следующие шаги
+
+- Day 13: reconnect (resume token, replay state до текущего tick'а при reconnect)
+- Day 14: rate limiting deploys + connection drops handling
+- Day 15: edge cases (countdown cancel, premature disconnect, server restart)
+- Day 16-20: polish
+
+---
+
 ## Stage 8 · Day 11 — Match end banner + winner по territory ✓
 **Дата:** 2026-05-28  
 **Коммит:** `6daf8b6` · tag `day-11-stage8-complete`  
