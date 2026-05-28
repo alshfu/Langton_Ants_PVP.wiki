@@ -5,6 +5,70 @@
 
 ---
 
+## Stage 8 · Day 8 — Countdown + playing с LangtonField ✓
+**Дата:** 2026-05-28  
+**Коммит:** `67082e2` · tag `day-8-stage8-complete`  
+**Тесты:** **275/275 ✓** (94 web + 95 core + 86 mvp-server)
+
+### Что сделано
+
+**Real countdown timer.** match_starting handler захватывает `config + seed + countdownMs`, setInterval каждые 100ms обновляет remaining ms. CountdownView показывает большие цифры 3 → 2 → 1 → **GO!** с CSS pop animation.
+
+**Playing phase рендерит `<LangtonField>`** инициализированный с server-provided `config + seed`. Все 27 параметров (size/gridType/topology/hp/birth/mutation/...) передаются 1-to-1. Top chips: `60×60 square · seed: 42 · match-abc-…`.
+
+Зелёная пульсирующая рамка вокруг канваса. Hint внизу: «Day 8 — engine на client. Day 9 переключит на server-driven».
+
+### Shared helpers в `@langton/core`
+
+```ts
+// core/src/lib/buildEngineState.ts
+export function buildAntsFromConfig(config: SandboxConfig): Ant[]
+export function buildBirthConfig(c: SandboxConfig): BirthConfig | null
+```
+
+Использует `LA_RULES` для resolve rule string. Поддерживает `ruleOverride`. Mutation passthrough.
+
+**Удаление duplicate кода:** mvp-server `match.ts` теперь delegate в core helpers вместо local impls. Re-exports сохраняют обратную совместимость для match.test.ts.
+
+### MatchScreen state machine (8 fields)
+
+```ts
+const [phase, setPhase] = useState<MatchPhase>(...);
+const [errorText, setErrorText] = useState<string | null>(null);
+const [clientId, setClientId] = useState<string | null>(null);
+const [players, setPlayers] = useState<PlayerInfo[]>([]);
+// Day 8 new:
+const [matchConfig, setMatchConfig] = useState<SandboxConfig | null>(null);
+const [matchId, setMatchId] = useState<string | null>(null);
+const [countdownEndAt, setCountdownEndAt] = useState<number | null>(null);
+const [countdownRemaining, setCountdownRemaining] = useState<number>(0);
+```
+
+### Tests (+7)
+
+`buildEngineState.test.ts`:
+- buildAntsFromConfig: pattern, ruleOverride, owner indexes
+- buildBirthConfig: null path, mutation passthrough (enabled/disabled), все поля копируются
+
+Totals:
+| Слой | Tests | Δ |
+|------|-------|---|
+| Frontend | 94 | 0 |
+| **@langton/core** | **95** | **+7** |
+| @langton/mvp-server | 86 | 0 (re-exports backward compat) |
+| **TOTAL** | **275/275** | **+7** |
+
+Build: 152 KB JS bundle (+3 KB CountdownView/PlayingView).
+
+### Day 9 prep
+
+- Engine на client должен прекратить свой raf loop когда mode='pvp'
+- `stepSignal` pattern: server's match_tick → bump signal counter → engine делает один шаг
+- Click на canvas → `wsRef.current.send({ type: 'deploy', x, y, tick })`
+- Local prediction: apply deploy в local sim сразу, reconcile на match_tick (Day 10)
+
+---
+
 ## Stage 8 · Day 7 — MatchScreen lobby ✓
 **Дата:** 2026-05-28  
 **Коммит:** `59c6a6c` · tag `day-7-stage8-complete`  
