@@ -5,6 +5,101 @@
 
 ---
 
+## Stage 8 · Day 5 — Deploy validation + queue ✓ **(Week 1 complete)**
+**Дата:** 2026-05-28  
+**Коммит:** `508a256` · tag `day-5-stage8-complete`  
+**Тесты:** **224/224 ✓** (77 web + 61 core + 86 mvp-server)
+
+### Полный E2E flow работает (без frontend yet — only server)
+
+```
+Client A & B: join → ready × 2 → match_starting → match_started
+   ↓ tick loop @ 10 TPS
+A: → deploy { x: 30, y: 30, tick: 42 }
+   ↓ server validates via canDeploy (bounds + occupancy + rule)
+   ↓ queue для apply на server tick 43
+SERVER tick 43: stepLangton → apply pending → match_tick { tick: 43, deploys: [{playerIdx:0, x:30, y:30}] }
+   ↓ оба клиента получают тот же deploy в том же tick
+   ↓ В match.deployTimeline сохраняется (для replay JSON Day 12)
+```
+
+### Изменения
+
+**`@langton/core`** теперь экспортирует `canDeploy` + `DeployRule` + `DeployConfig` + `DeployValidation`. deployValidation.ts физически переехал из frontend в `langton-arena-backend/core/src/lib/`. Single source of truth для client и server.
+
+**Frontend SandboxScreen** — единственный код-change: `import { canDeploy } from '@lib/deployValidation'` → `from '@langton/core'`.
+
+**Match class** (mvp-server):
+
+```ts
+class Match {
+  pendingDeploys: DeployAction[] = [];
+  deployTimeline: DeployAction[] = [];  // → Day 12 replay JSON
+
+  validateAndQueueDeploy(playerIdx, x, y, clientTick): DeployValidation {
+    1. finished → 'Match not active'
+    2. clientTick < sim.tick - 5 → 'Input too old'  // anti-lag protection
+    3. canDeploy → bounds + occupancy + rule
+    4. Push { tick: sim.tick + 1, playerIdx, x, y } в queue
+  }
+
+  tick() {
+    1. stepLangton
+    2. Apply queued deploys для current tick → ants.push + timeline.push
+    3. broadcast match_tick.deploys = applied
+    4. Win condition check
+  }
+}
+```
+
+**Router** — real `handleDeploy`:
+- room.activeMatch + status='playing' check → иначе MATCH_NOT_ACTIVE
+- playerIdx = `room.players.indexOf(conn)` (0 или 1)
+- `validateAndQueueDeploy` → если ok = false:
+  - reason='Input too old' → INPUT_TOO_OLD code
+  - другое → INVALID_DEPLOY code
+- На успех — no ack (клиент увидит в next match_tick)
+
+### Tests (+13 = 86 total mvp-server)
+
+**`tests/deploy.test.ts`** (новый, 8):
+- valid queue OK
+- OOB → 'Outside the field'
+- existing ant в клетке → 'Cell occupied'
+- INPUT_TOO_OLD после ticks
+- finished match → 'Match not active'
+- ant создаётся на field на next tick
+- deployTimeline накапливает applied
+- match_tick.deploys содержит applied для broadcast
+
+**`tests/server.test.ts`** (+5 integration):
+- deploy до match_started → MATCH_NOT_ACTIVE
+- valid deploy → broadcast match_tick.deploys обоим
+- OOB → INVALID_DEPLOY
+- очень старый tick → INPUT_TOO_OLD
+- двойной deploy → INVALID_DEPLOY (или success — race-tolerant)
+
+### Week 1 итого
+
+| День | Что | Tests Δ |
+|------|-----|---------|
+| Day 1 | Engine → @langton/core workspace | 138 baseline |
+| Day 2 | mvp-server boilerplate + i18n × 10 | +23 (161) |
+| Day 3 | Room logic + nicknames | +30 (191) |
+| Day 4 | Match lifecycle (countdown/tick/end) | +20 (211) |
+| Day 5 | Deploy validation + queue | +13 (224) |
+
+**Week 1 acceptance:** ✓ Backend foundation готов. Все WS messages из spec §4.2 имеют real impl (кроме `match_ended` replay URL — Day 12). Engine используется server-side через `@langton/core`. Детерминизм proof-of-concept в Match.test.ts.
+
+### Week 2 prep (Day 6 — Frontend WSClient)
+
+- `langton-arena-web/src/lib/wsClient.ts` — `WSClient` class
+- connect/send/onMessage API + автоматический parse/serialize
+- Skeleton auto-reconnect (real impl — Stage 9)
+- Tests с mock WebSocketServer
+
+---
+
 ## Stage 8 · Day 4 — Match lifecycle ✓
 **Дата:** 2026-05-28  
 **Коммит:** `d105699` · tag `day-4-stage8-complete`  
