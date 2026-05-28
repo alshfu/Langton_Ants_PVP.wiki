@@ -5,6 +5,71 @@
 
 ---
 
+## Stage 8 · Day 3 — Room logic + nicknames ✓
+**Дата:** 2026-05-28  
+**Коммит:** `556c0e0` · tag `day-3-stage8-complete`  
+**Тесты:** **191/191 ✓** (89 web + 49 core + 53 mvp-server)
+
+### Что сделано
+
+Реальная lobby-логика в `mvp-server`.
+
+| Модуль | Назначение |
+|--------|-----------|
+| `src/room.ts` | `Room` class (≤2 игроков, broadcast/allReady/findPlayer/isEmpty, status lobby→countdown→playing→finished) |
+| `src/roomManager.ts` | `Map<code, Room>` owner, getOrCreate/get/delete/clear |
+| `src/nicknames.ts` | `randomNickname()` — pattern `<Adj><Animal>-NN`, ~90K комбинаций; `isValidNickname()` для server-side sanity |
+
+### Handlers (теперь работающие)
+
+| Type | Behavior |
+|------|----------|
+| `join_room` | Validate nickname + roomCode → `rooms.getOrCreate(code)` → `room.addPlayer(conn)` → ack `room_joined` + broadcast `room_updated`. **ROOM_FULL при 3-м.** |
+| `leave_room` | `leaveCurrentRoom(conn, rooms)` — broadcast остальным, удалить room если empty |
+| `set_ready` | Обновить `conn.ready` → broadcast `room_updated`. NOT_IN_ROOM без join. |
+| `deploy` | MATCH_NOT_ACTIVE (Day 5 stub) |
+| `ping` | pong (без изменений) |
+
+Server cleanup on disconnect: `ws.close()` → `leaveCurrentRoom` автоматически.
+
+### Test infrastructure win
+
+Старый паттерн `ws.once('message', ...)` терял burst-сообщения когда listener ещё не привязан. Заменил на **Inbox class** — collects via persistent `on('message')`, queue с promise resolvers, `waitFor(predicate)` для drain'а ожидаемых сообщений.
+
+```ts
+const a = await openClient(url);
+a.ws.send(joinMsg('r', 'A'));
+await a.inbox.readN(2);   // room_joined + room_updated
+const upd = await a.inbox.waitFor(m => m.type === 'room_updated' && m.players.length === 2);
+```
+
+### Test распределение
+
+| Файл | Tests | Что |
+|------|-------|-----|
+| `tests/i18n.test.ts` | 5 | locale coverage, fallback, normalizeLocale |
+| `tests/nicknames.test.ts` | 7 | pattern, determinism, validation |
+| `tests/room.test.ts` | 10 | Room unit (add/remove/broadcast/allReady/findPlayer) |
+| `tests/roomManager.test.ts` | 6 | Map operations |
+| `tests/router.test.ts` | 15 | message routing с real RoomManager |
+| `tests/server.test.ts` | 10 | full integration с 2-3 real WS clients |
+
+### Acceptance ТЗ Stage 8 Day 3
+
+> Day 3: Room logic. join_room, leave_room, set_ready, broadcast room_updated. Random animal nickname generator. **5+ unit-тестов**.
+
+✓ Все handlers с real logic. ✓ Broadcasts работают. ✓ Random animal nicknames (`BraveAnt-42`). ✓ **30 новых тестов** (53 total в mvp-server).
+
+### Day 4 prep
+
+- `src/match.ts` — Match class с tick loop (`setInterval` или recursive `setTimeout`)
+- `match_starting` countdown 3000ms trigger когда `room.allReady()`
+- `match_started` event, переключение `room.status` → `'playing'`
+- `match_tick` broadcast раз в 100мс (10 TPS)
+- 5+ tests на match lifecycle
+
+---
+
 ## Stage 8 · Day 2 — mvp-server boilerplate ✓
 **Дата:** 2026-05-28  
 **Коммит:** `84682aa` · tag `day-2-stage8-complete`  
