@@ -5,6 +5,80 @@
 
 ---
 
+## Sandbox · Multi-grid {3,6} + {6,3} ✓ (sidequest)
+**Дата:** 2026-05-28  
+**Коммиты:** `d0c003a` engine · `754bd6a` renderer+UI · `5a9887a` gh-pages  
+**Тесты:** **265/265 ✓** (91 web + 88 core + 86 mvp-server)
+
+### Что добавлено
+
+Поддержка двух новых типов сетки (Schläfli symbols):
+
+| Grid | Symbol | Vertex config | Соседей | R/L поворот |
+|------|--------|---------------|---------|-------------|
+| Square | {4, 4} | 4.4.4.4 | 4 | ±90° |
+| **Triangle** | **{3, 6}** | **3.3.3.3.3.3** | **3** | **±120°** |
+| **Hexagonal** | **{6, 3}** | **6.6.6** | **6** | **±60°** |
+
+### Scope (по согласованию с тимлидом)
+
+- **Только sandbox** — PvP MVP остаётся квадратным до Stage 9
+- **Triangle ±120°, Hex ±60°** — natural mapping (один шаг по соседям)
+- **27 existing presets без изменений** — `gridType: undefined` → default `'square'`
+
+### Architecture (3 фазы)
+
+**Phase 1 — engine** (`@langton/core`):
+- Новый `src/langton/grid.ts` — abstraction:
+  - `getNeighbors(x, y, gridType)` — offsets соседних клеток (для tri/hex зависит от parity)
+  - `getNumDirs(gridType)`: 4/3/6
+  - `applyRuleChar(dir, ch, numDirs)` — R/L/U поворот mod numDirs
+- `engine.ts` refactored: `Ant.dir: number` (был `0|1|2|3`), `SimState.gridType: GridType`, `stepLangton` использует grid abstraction вместо hard-coded `LA_DIRS`
+- `contract/state.ts`: `SandboxConfig.gridType?: GridType`
+- 27 новых тестов: grid abstraction (16) + engine multi-grid integration (11)
+
+**Phase 2 — renderer** (`langton-arena-web/src/components/`):
+- Новый `gridRender.ts`:
+  - `drawCell(ctx, x, y, cellSize, gridType)` — square→fillRect, triangle→path, hexagonal→6-vertex
+  - `getCellCenter` — pixel coords для ant'а
+  - `getCanvasSize` — packing с учётом offsets
+  - `pixelToCell` — обратное преобразование для click
+- `LangtonField.tsx` обновлён: все cell-render через `drawCell`, ant center через `getCellCenter`, click coord через `pixelToCell`, direction arrow через neighbor pixel vector, grid lines/edit hints только для square
+
+**Phase 3 — UI** (`FieldTab.tsx`):
+- Section "Grid type {Schläfli}" с 3 кнопками
+- Hint про Reset после смены non-square gridType (sim перестраивается)
+
+### Известные ограничения
+
+- **Birth code** использует 3×3 box neighborhood (8 клеток) — geometrically incorrect для tri/hex (особенно triangle, где у клетки 3 соседа). Births на нестандартных grids работают, но «локальность» немного смещена. Future improvement: использовать `getNeighbors` в birth.
+- **PvP backend** не передаёт gridType (defaultMatchConfig = square). Stage 9 расширит.
+- **Replay format** не versionирован для gridType — старые replays считаются 'square'. Backward compat OK потому что undefined → default.
+
+### Tests (+27)
+
+**`grid.test.ts`** (16): getNumDirs, neighbor parity rules, applyRuleChar для каждого numDirs.
+
+**`engine-multigrid.test.ts`** (11): integration на triangle/hexagonal —
+- Initial state имеет gridType
+- Movement остаётся в bounds (torus)
+- Owner-grid обновляется
+- Детерминизм: same seed → identical через 200 ticks
+- Void topology: ant умирает на edge
+- Hex: dir достигает 5 (полный 6-way)
+- Wall topology: 1000 ticks никогда не выходит
+- Grid type isolation: square/triangle/hex дают разные owner patterns
+
+### E2E на проде
+
+🟢 **175 PASS / 0 FAIL / 0 WARN** · Canvas Bounds 780×780.
+
+### Куда дальше
+
+Sandbox теперь поддерживает 3 grid types. После Stage 8 PvP MVP завершён — Stage 9 может добавить grid selection в `defaultMatchConfig` для multi-grid PvP.
+
+---
+
 ## Stage 8 · Day 6 — Frontend WSClient ✓ **(Week 2 starts)**
 **Дата:** 2026-05-28  
 **Коммит:** `ce6f928` · tag `day-6-stage8-complete`  
