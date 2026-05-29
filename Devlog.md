@@ -5,6 +5,95 @@
 
 ---
 
+## Stage 8 · Day 25 — Dynamic gameplay music ✓
+**Дата:** 2026-05-29  
+**Коммит:** `f26a8bb` · tag `day-25-stage8-complete` · gh-pages `ae528a7`  
+**Тесты:** 425/425 ✓ (+22 music)
+
+### Цель: Geometry Dash-style adaptive music
+
+Звуки в матче были изолированными events (deploy click, victory fanfare). Между ними — тишина. Day 25 поднимает **непрерывный** мелодический фон который **реагирует** на game state.
+
+### Architecture
+
+```
+master (0.4)
+  ├─ bass bus (0.55)   → always playing
+  ├─ pad bus (0.30)    → always playing
+  ├─ drum bus (0..0.35) → intensity-controlled
+  └─ lead bus (0..0.30) → intensity-controlled
+```
+
+**Lookahead scheduler** (canonical Chris Wilson pattern из "A Tale of Two Clocks", 2013): `setInterval(25ms)` шедулит 100ms аудио вперёд через `AudioContext.currentTime`. Это **отделяет** main thread JavaScript clock от audio sample clock — нет jitter от GC, нет drift от setTimeout inaccuracy.
+
+```ts
+function tick() {
+  while (nextStepTime < currentTime + 0.1) {
+    scheduleStep(currentStep, nextStepTime);
+    nextStepTime += stepDuration;  // 0.125s (16th note at 120 BPM)
+    currentStep = (currentStep + 1) % 32;  // 32-step phrase
+  }
+}
+```
+
+### 4 voice synthesis
+
+| Layer | Voice | Always | When |
+|---|---|---|---|
+| Bass | sawtooth + lowpass | ✓ | Every quarter note |
+| Pad | sine triad | ✓ | Sustained, every 8 steps |
+| Kick | sine pitch sweep 120→40Hz | intensity > 0.15 | Beats 1, 3 |
+| Snare | triangle tone + bandpass noise burst | intensity > 0.4 | Beats 2, 4 |
+| Hi-hat | white noise + highpass 7kHz | intensity > 0.5 | All 8th notes |
+| Lead | square + triangle octave-up | intensity > 0.7 | Motif on step 24-30 |
+
+### 3 chord progressions по mood
+
+```
+neutral: Am - Dm - F  - G    (i-iv-VI-VII, classic emotional)
+winning: Am7- F  - G  - C    (brighter, major resolution)
+losing:  Am - Dm - Bdim - E7 (darker, dramatic minor)
+```
+
+### Dynamic mapping
+
+| Game state | Effect |
+|---|---|
+| Match start (tick 0) | intensity ≈ 0.2, neutral mood |
+| Mid-match (tick 150) | intensity ≈ 0.55, mood from territory |
+| Last 20% (tick 240+) | intensity = 1.0 (climactic finale) |
+| Close match (delta < 5%) | +0.15 intensity bonus |
+| Я веду на > 4% | mood='winning' (chord progression brightens) |
+| Я отстаю на > 4% | mood='losing' (darker harmony) |
+
+**Smooth ramping**: `setIntensity` использует `linearRampToValueAtTime(target, now+0.2)` — 200ms ramp между уровнями, без щелчков.
+
+### Mute compatibility
+
+Music honors `fx.isMuted()` — global mute toggle блокирует и SFX, и music. Tick по scheduler продолжается (чтобы phase синхронизировалась после unmute), но oscillator'ы не создаются.
+
+### Тесты
+
+22 новых:
+- 4 pure helper tests (computeStepsToSchedule, chordIndexAtStep, moodFromDelta)
+- 6 MusicEngine smoke (start без AudioContext в jsdom, clamps intensity, setMood, singleton)
+- 6 с mocked AudioContext (start/stop lifecycle, ignored double-start, setIntensity ramps)
+
+### Bundle
+
+| | Day 24 | Day 25 | Δ |
+|---|---|---|---|
+| index.js raw | 198 KB | 206 KB | +8 KB |
+| index.js gzip | 61.7 KB | 63.9 KB | +2.2 KB |
+
+Engine ~400 строк кода за +8 KB raw — приемлемо для полноценного procedural sequencer'а.
+
+### Следующие шаги
+
+- Day 26+: stinger sounds на territory milestones (25/50/75%), volume controls per channel, или начало Stage 9.
+
+---
+
 ## Stage 8 · Day 24 — First-time onboarding hints ✓
 **Дата:** 2026-05-29  
 **Коммит:** `1468213` · tag `day-24-stage8-complete` · gh-pages `6328bd9`  
