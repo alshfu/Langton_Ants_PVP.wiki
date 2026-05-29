@@ -5,6 +5,80 @@
 
 ---
 
+## Stage 8 · Day 24 — First-time onboarding hints ✓
+**Дата:** 2026-05-29  
+**Коммит:** `1468213` · tag `day-24-stage8-complete` · gh-pages `6328bd9`  
+**Тесты:** 416/416 ✓ (+9 onboarding)
+
+### Проблема: новый игрок не понимает что делать
+
+Открываешь PvP-матч впервые — видишь канвас с движущимися муравьями. Tiny footer внизу: "Click to deploy (you are player #1). Server-driven @ 10 TPS." Никто не читает 10pt monospace в углу. Игроки смотрят на симуляцию минуту и уходят.
+
+То же самое для lobby (что такое Ready button, как пригласить друга?) и finished (rematch есть, но не очевидно что это **общая** кнопка для обоих).
+
+### Решение: contextual hint banners
+
+**`src/lib/onboarding.ts`** — pure helpers поверх localStorage:
+
+```ts
+type HintId = 'match_lobby' | 'match_playing' | 'match_finished';
+
+hasSeenHint(id): boolean      // показывал ли уже
+markHintSeen(id)              // запомнить что показано
+resetAllHints()               // debug сбросить все
+```
+
+State хранится под `langton.onboarding.seen` как JSON-массив id'шников. Defensive parsing — если что-то пошло не так (corrupted JSON, non-array, non-string entries) — graceful fallback в `new Set()`. **Failure mode acceptable**: если localStorage недоступен → hints показываются каждый раз. Это лучше чем "скрыть навсегда из-за storage issue".
+
+**`OnboardingHint` component** — floating bottom-center banner:
+- Icon (emoji) + text + "Got it" dismiss button
+- Auto-dismiss 8 секунд
+- Animated entry (slide-up + fade-in) и exit (slide-down + fade-out)
+- `position: fixed`, `zIndex: 200` — над всем UI
+- `maxWidth: min(440px, calc(100vw - 32px))` — mobile-friendly
+- `aria-live="polite"` для accessibility
+
+### 3 hints в MatchScreen
+
+| Phase | Icon | Text |
+|---|---|---|
+| `lobby` | 👋 | "Welcome! Click Ready when you're set. Need a friend? Share the QR code or URL above — they'll join your room." |
+| `playing` | 👆 | "Click any cell on the field to deploy your ant. The match runs 30 seconds — whoever captures more territory wins." |
+| `finished` | 🔁 | "Match over! Click Play again — your opponent has to click too. Both agree → instant new match in the same room." |
+
+`useEffect([phase])` определяет какой hint показать (если ещё не видели). На dismiss — `markHintSeen()` + `setActiveHint(null)`.
+
+### UX details
+
+- Каждая hint показывается **ровно один раз** ever. Игрок видел "click to deploy" hint — больше не видит, никогда.
+- Если за одну сессию игрок проходит lobby → playing → finished, увидит 3 разных hint'а подряд (но каждая дismiss'ится перед следующей через auto-timeout или click).
+- Auto-dismiss 8 секунд — достаточно прочитать short hint, не слишком много чтобы блокировать UI.
+
+### Тесты
+
+9 новых в `onboarding.test.ts`:
+- Fresh storage → ничего не показано
+- markSeen persists + isolated per hint id
+- Idempotent повторный вызов
+- resetAllHints стирает всё
+- Survives module reload (через localStorage)
+- Corrupted JSON gracefully → false
+- Non-array JSON gracefully → false
+- Array с non-string entries — только strings учитываются
+
+### Bundle
+
+| | Day 23 | Day 24 | Δ |
+|---|---|---|---|
+| index.js raw | 196 KB | 198 KB | +3 KB |
+| index.js gzip | 60.9 KB | 61.7 KB | +0.9 KB |
+
+### Следующие шаги
+
+- Day 25+: spectator mode (3-rd connection в room), in-match HP indicator, или начало Stage 9 (matchmaker + БД).
+
+---
+
 ## Stage 8 · Day 23 — Rematch flow ✓
 **Дата:** 2026-05-29  
 **Коммит:** `0edb7c7` · tag `day-23-stage8-complete` · gh-pages `e0801c5`  
