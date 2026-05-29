@@ -5,6 +5,111 @@
 
 ---
 
+## Stage 8 · Day 26 — Audio UX expansion ✓
+**Дата:** 2026-05-29  
+**Коммит:** `aaeab48` · tag `day-26-stage8-complete` · gh-pages `6dfb3e3`  
+**Тесты:** 448/448 ✓ (+10 volume channels)
+
+### Цель: дать пользователю реальный control над звуком
+
+После Day 25 dynamic music было два неприятных gap'а:
+1. **Single mute** — нельзя приглушить только музыку (некоторым она бесит) при сохранении SFX
+2. **Lobby/countdown молчат** — music engine был ограничен playing phase, в lobby тишина
+
+### Per-channel volumes
+
+`audio.ts` теперь имеет **3 канала**:
+
+| Channel | Default | Storage key |
+|---|---|---|
+| `master` | 0.7 | `langton.audio.vol.master` |
+| `music`  | 0.6 | `langton.audio.vol.music` |
+| `sfx`    | 0.8 | `langton.audio.vol.sfx` |
+
+Все три персистятся в localStorage и читаются при module load. Defaults подобраны эмпирически: master не 1.0 чтобы не оглушать, music чуть тише чтобы не заглушать SFX, sfx выше для тактильного feedback.
+
+**Effective gain calculation:**
+- SFX (audio.ts effects): `masterGain.gain = master × sfx`
+- Music (music.ts engine): `masterGain.gain = 0.55 × master × music`
+- При `muted=true` оба получают `0`
+
+### Subscriber pattern для music engine
+
+```ts
+// audio.ts exports:
+export function subscribeVolumeChanges(fn: () => void): () => void;
+```
+
+Music engine подписывается при `start()`, отрицает при `stop()`. Listener вызывается на любой `setVolume()` или `setMuted()` — engine делает `linearRampToValueAtTime(target, now + 0.15)` чтобы избежать щелчков при slider drag.
+
+**Failure isolation**: один listener бросает throw → не валит остальные (try/catch wrap в notifyVolumeListeners).
+
+### VolumePanel UI
+
+Popover из speaker icon в top bar:
+
+```
+┌─ Audio ────────────────────┐
+│ Master      ▓▓▓▓▓░░░  70%  │
+│ Music       ▓▓▓░░░░░  40%  │
+│ SFX         ▓▓▓▓▓▓░░  80%  │
+│ ─────────────────────────  │
+│ ☑ 🔊 Sound on              │
+│                            │
+│ Settings persist across    │
+│ sessions. Esc to close.    │
+└────────────────────────────┘
+```
+
+- 3 range sliders (HTML5 native, accentColor = T.accent для tinted thumb)
+- Mute checkbox внутри (не отдельный кнопка)
+- Backdrop click → close (z-index 90 transparent overlay)
+- Esc → close (window keydown listener)
+- positioned anchor right + below mute button
+
+Заменил old immediate-mute click в обоих экранах (MatchScreen и SandboxScreen) на open-popover. Локальная `muted` state синкается через `fx.isMuted()` после close для иконки.
+
+### Music phases расширены
+
+| Phase | Music state |
+|---|---|
+| `connecting` | stopped |
+| `lobby` | intensity 0.1, mood='neutral' — ambient pad only |
+| `countdown` | intensity 0.3 — pre-match buildup |
+| `playing` | full Day 25 dynamic logic (intensity 0.4 base + ramp) |
+| `finished` | stopped |
+| `error` | stopped |
+
+Это даёт seamless audio flow от lobby до match end. Lobby ambient успокаивает waiting state, countdown intensifies anticipation, match peaks at full intensity, finished resolves к silence.
+
+### Тесты
+
+10 новых в `audio.test.ts` describe `Day 26 volume channels`:
+- defaults
+- patch merge не задевает другие channels
+- clamp [0,1]
+- localStorage persistence
+- getMusicEffectiveGain math (master × music)
+- mute zeros effective gain
+- subscribe/unsubscribe lifecycle
+- listener throw isolation
+- reset clears localStorage
+
+### Bundle
+
+| | Day 25 | Day 26 | Δ |
+|---|---|---|---|
+| index.js raw | 206 KB | 210 KB | +4 KB |
+| index.js gzip | 63.9 KB | 65.1 KB | +1.2 KB |
+
+VolumePanel (~150 строк) + audio extensions (~70 строк).
+
+### Следующие шаги
+
+- Day 27+: stinger sounds на milestones (50%/75% territory), spectator mode, или начало Stage 9.
+
+---
+
 ## Stage 8 · Day 25 — Dynamic gameplay music ✓
 **Дата:** 2026-05-29  
 **Коммит:** `f26a8bb` · tag `day-25-stage8-complete` · gh-pages `ae528a7`  
