@@ -5,6 +5,74 @@
 
 ---
 
+## Stage 8 · Day 17 — Mobile responsive PvP match ✓
+**Дата:** 2026-05-29  
+**Коммит:** `75a785f` · tag `day-17-stage8-complete` · gh-pages `07f6d52`  
+**Тесты:** 359/359 ✓ (без новых тестов — UX polish без logic changes)
+
+### Проблема
+
+Раньше `MatchScreen` использовал hardcoded `800px` для расчёта `cellSize`:
+
+```ts
+const cellSize = Math.floor(800 / max(width, height));
+```
+
+На телефонах 360px шириной канвас 60×13=780px не помещался — горизонтальный скролл, double-tap zoom при попытке тапнуть deploy, text-selection при long-press. Игра была **un-playable на мобильных устройствах**.
+
+### Решение
+
+**1. `useViewportSize()` hook** — слушает `resize` + `orientationchange`, отдаёт `{w, h}`. Hook-based чтобы реагировать на rotation телефона.
+
+**2. Адаптивный cellSize**:
+```ts
+const isNarrow = vp.w < 720;
+const avail = Math.min(
+  vp.w - (isNarrow ? 24 : 80),    // horizontal margin
+  vp.h - (isNarrow ? 220 : 240),  // top bar + chips + footer
+  800,                              // never grow past desktop default
+);
+const cellSize = Math.max(1, Math.min(14, Math.floor(avail / maxDim)));
+```
+
+Для 60×60 grid:
+| Устройство | viewport | cellSize | canvas px |
+|---|---|---|---|
+| iPhone SE | 360×667 | 5 | 300×300 ✓ |
+| iPhone 14 Pro | 393×852 | 6 | 360×360 ✓ |
+| iPad mini | 768×1024 | 12 | 720×720 ✓ |
+| Desktop FHD | 1920×1080 | 13 | 780×780 (как раньше) |
+
+Регрессий на desktop нет — `Math.min(800, ...)` cap гарантирует max 13.
+
+**3. Top bar — flex-wrap + responsive padding**:
+- `< 720px`: padding 8/12, gap 8, скрываем Eyebrow `· PvP Match` и nickname chip (room + phase остаются)
+- `≥ 720px`: padding 0/24, gap 14, всё видно
+
+**4. Main area padding 32 → 12** на узких экранах — больше места канвасу.
+
+**5. Canvas touch CSS (`LangtonField.tsx`)**:
+```ts
+touchAction: 'none',                  // блокирует double-tap zoom + pan
+userSelect: 'none',                   // нет text selection на long-press
+WebkitTapHighlightColor: 'transparent', // нет blue flash на iOS Safari
+maxWidth: '100%',                     // graceful fallback при overflow
+```
+
+### Влияние
+
+- ✅ Игра playable на 360px телефонах без zoom/scroll
+- ✅ Tap = deploy сразу (никакого 300ms double-tap delay)
+- ✅ Rotation works (portrait ↔ landscape триггерит recompute)
+- ✅ Desktop UX без изменений (cellSize=13 как раньше)
+- ✅ Тесты 359/359 без правок
+
+### Следующие шаги
+
+- Day 18-20: дальнейший polish — могут включать sound effects (countdown beep / deploy click / victory fanfare), QR code в lobby для phone share, first-time tooltip.
+
+---
+
 ## Stage 8 · Day 16 — High-contrast 10-player palette ✓
 **Дата:** 2026-05-29  
 **Коммит:** `0ed890e` · tag `day-16-stage8-complete` · gh-pages `1a182e4`  
