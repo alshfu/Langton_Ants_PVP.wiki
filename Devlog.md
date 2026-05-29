@@ -5,6 +5,96 @@
 
 ---
 
+## Stage 8 · Day 27 — Match milestone stingers + banners ✓
+**Дата:** 2026-05-29  
+**Коммит:** `1750693` · tag `day-27-stage8-complete` · gh-pages `17683ab`  
+**Тесты:** 463/463 ✓ (+15 milestones)
+
+### Цель: эмоциональные punctuation в течение матча
+
+Музыка из Day 25 continuous — fluid и adaptive, но **не реактивная** на специфические events. Нужны короткие stingers + visual feedback в моменты которые игрок должен **почувствовать**:
+- "Я только что взял лидерство"
+- "Я доминирую"
+- "Я в критическом положении"
+- "Comeback — я обогнал оппонента"
+
+### 4 milestones
+
+| Event | Trigger | Stinger | Banner |
+|---|---|---|---|
+| `crossed_50_up` | percent crossed ≥50 going up | C-E-G-B-D fanfare + sparkle | 🚀 Taking the lead! (green) |
+| `crossed_75_up` | percent crossed ≥75 going up | Sustained C major triad pad | 💪 Dominating! (green) |
+| `crossed_25_down` | percent dropped <25 from above | Sub-bass kick + dark Am + tritone | ⚠️ Critical territory! (red) |
+| `lead_change` | opponent → me overtaking | Bass hit + Am-C ascending arp | 🔥 Comeback! (violet) |
+
+### Detect logic (pure)
+
+`detectMilestones(prev, curr, myIdx)` возвращает массив events которые сработали при переходе. Triggering на **threshold crossings**, не на удержании — каждый event стреляет один раз, потом firedMilestonesRef Set блокирует повтор.
+
+При одновременных events (например, я crossed 50 + overtook opponent) — priority order: `lead_change > crossed_75_up > crossed_50_up > crossed_25_down`. Показываем один banner за tick.
+
+### MilestoneBanner
+
+Floating top-center с emoji icon + uppercase label. Auto-dismiss 2.5s. Animation:
+```
+0%   scale(0.5)  translateY(-40)  opacity 0
+40%  scale(1.15) translateY(0)    opacity 1   ← overshoots
+70%  scale(0.96)                              ← settle bounce
+100% scale(1.0)
+```
+Click closes early. Color border per accent:
+- `positive` = T.success (зелёный)
+- `critical` = T.danger (красный)
+- `comeback` = `#C77DFF` (фиолетовый — стандарт "magic/surprise")
+
+### Stinger sound recipes
+
+Использует existing helpers (`osc`, `noiseBurst`) из Day 21 layered synthesis:
+
+```ts
+playStingerLead:        5-note arpeggio Cmaj9 + sparkle noise burst (5kHz hp)
+playStingerDominance:   C-E-G triad sustained + octave-up triad delayed + 3kHz brushed cymbal
+playStingerCritical:    80→50Hz sub-bass kick + sawtooth Am chord + Bb dissonant tritone + low rumble (100Hz hp)
+playStingerComeback:    Sine bass hit + square+triangle Am-C arpeggio (5 notes) + sparkle
+```
+
+Каждый ~0.5s длиной — punctuating event поверх continuous music.
+
+### Reset на rematch
+
+При phase=lobby/countdown (new match starting):
+```ts
+firedMilestonesRef.current.clear();
+prevScoreboardRef.current = null;
+```
+Новый матч начинает с чистого state — все milestones могут срабатывать снова.
+
+### Тесты
+
+15 новых в `matchMilestones.test.ts`:
+- null prev / null myIdx → empty
+- Each threshold trigger (50/75/25)
+- Lead change behind→ahead → triggers
+- Hold lead (always ahead) → no lead_change
+- Drop from lead (ahead→behind) → no lead_change (это opponent's lead change)
+- Multiple simultaneous events
+- Idempotent: уже выше threshold → re-cross внутри не triggers
+- Single-player scoreboard → no lead_change
+- Labels accessible через milestoneLabel()
+
+### Bundle
+
+| | Day 26 | Day 27 | Δ |
+|---|---|---|---|
+| index.js raw | 210 KB | 214 KB | +4 KB |
+| index.js gzip | 65.1 KB | 66.3 KB | +1.2 KB |
+
+### Следующие шаги
+
+- Day 28+: spectator mode (3rd connection observes), in-match HP indicator, или начало Stage 9.
+
+---
+
 ## Stage 8 · Day 26 — Audio UX expansion ✓
 **Дата:** 2026-05-29  
 **Коммит:** `aaeab48` · tag `day-26-stage8-complete` · gh-pages `6dfb3e3`  
