@@ -5,6 +5,60 @@
 
 ---
 
+## Stage 8 · Day 22 — Wire audio FX into Sandbox ✓
+**Дата:** 2026-05-29  
+**Коммит:** `fcc06f3` · tag `day-22-stage8-complete` · gh-pages `fd7b13f`  
+**Тесты:** 403/403 ✓ (+1 ui_click smoke)
+
+### Проблема: Sandbox молчит
+
+Days 18+21 поставили красивые звуки в PvP MatchScreen, но **Sandbox остался немой**. Пользователь делает manual deploy click — тишина. Жмёт Step button — тишина. Дожидается win condition в mutation test — overlay появляется в тишине. Inconsistency: одна часть приложения звучит, другая нет.
+
+### Новый звук: `ui_click`
+
+Для лёгкого UI feedback нужен звук **легче чем deploy**:
+
+```ts
+function playUiClick(c, t) {
+  osc(c, 'sine',   1200, 600,  t, 0.001, 0.004, 0.025, 0.12, 1, 0);
+  osc(c, 'square', 1800, 1100, t, 0.001, 0.002, 0.018, 0.06, 1, 0);
+}
+```
+
+Sine click 1200→600Hz + square transient 1800→1100Hz. **Dry only** (no reverb) для tactile immediacy. Mid-frequencies (1200/1800) специально выбраны чтобы:
+- Не конкурировать с deploy (1400Hz) — слышно что это другой звук
+- Не быть аналогом OS click (обычно 3000+Hz)
+
+### Wire points в Sandbox
+
+| Event | Sound | Где |
+|---|---|---|
+| Manual deploy | `deploy` | `onDeployClick` (SandboxScreen) |
+| Step button | `ui_click` | `onStep` (SandboxScreen) |
+| Switch to Run mode | `ui_click` | `switchToRun` |
+| Play/Pause toggle | `ui_click` | `TransportBar` Button onClick |
+| Match end (winner) | `victory` | useEffect on `liveStats.match.finished` |
+| Match end (draw) | `tie` | same useEffect |
+
+В отличие от PvP, в Sandbox нет "своего" игрока, поэтому победа любого игрока даёт `victory` (cheerful sandbox-end). Это subjectivно правильно — пользователь смотрит на симуляцию и хочет fanfare когда что-то завершилось.
+
+### Mute toggle 🔊/🔇 в top bar
+
+Кнопка добавлена в SandboxScreen top bar рядом с reserve chip. **Синхронизирована с MatchScreen** через тот же global `fx.isMuted()` state в `localStorage`. Mute переключённый в Sandbox остаётся muted при переходе в PvP и наоборот — единая настройка для всего приложения.
+
+### Bundle
+
+| | Day 21 | Day 22 | Δ |
+|---|---|---|---|
+| index.js raw | 193 KB | 195 KB | +1 KB |
+| index.js gzip | 60.2 KB | 60.6 KB | +0.3 KB |
+
+### Следующие шаги
+
+- Day 23+: rematch button, first-time tooltip, in-match HP indicator, или начало Stage 9.
+
+---
+
 ## Stage 8 · Day 21 — Beautiful sound design ✓
 **Дата:** 2026-05-29  
 **Коммит:** `2ad35f3` · tag `day-21-stage8-complete` · gh-pages `95b80b8`  
