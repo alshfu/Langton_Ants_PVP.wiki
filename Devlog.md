@@ -5,6 +5,92 @@
 
 ---
 
+## Stage 8 · Day 19 — QR code in lobby + Web Share API ✓
+**Дата:** 2026-05-29  
+**Коммит:** `360c667` · tag `day-19-stage8-complete` · gh-pages `e3a860f`  
+**Тесты:** 388/388 ✓ (+19 QR/Share)
+
+### Цель: уменьшить friction приглашения
+
+Сейчас host'ит игру на десктопе, хочет позвать друга на телефоне → пять шагов:
+
+1. Клик Copy URL
+2. Открыть WhatsApp/Telegram/SMS
+3. Найти контакт друга
+4. Вставить ссылку
+5. Отправить
+
+С QR кодом — **два шага**: показал друг экран → друг навёл камеру → in.
+
+### Реализация
+
+**`src/lib/qrCode.ts`** — обёртка над `qrcode-generator` npm package (~3 KB gzipped). Тонкий API:
+
+```ts
+renderQrSvg(text, opts?: {
+  size?: number;          // default 200
+  darkColor?: string;     // default T.textPrimary
+  lightColor?: string;    // default T.bg
+  errorCorrection?: 'L'|'M'|'Q'|'H'; // default M (15%)
+  margin?: number;        // default 2 modules quiet zone
+}): string  // inline SVG markup
+```
+
+SVG рендерится через одиночный `<path>` со всеми dark modules, а не `<rect>` per module — эффективнее на больших QR (1000+ модулей). Auto-detect QR Type (smallest). Empty string возвращается для слишком длинного input (graceful, не throw).
+
+**`tryWebShare()` + `isWebShareAvailable()`** — обёртки над Web Share API:
+
+```ts
+const ok = await tryWebShare({ title, text, url });
+if (!ok) onCopyUrl(); // graceful fallback
+```
+
+`AbortError` (user dismissed dialog) трактуется как success — fallback не нужен, attempt был. `NotAllowedError` или any other error → false → caller fallback'ает на clipboard.
+
+### LobbyView интеграция
+
+`!opponent` блок теперь содержит:
+1. Hint text "Waiting for opponent — invite them to join:"
+2. **QR code 180×180** (`dangerouslySetInnerHTML` с inline SVG)
+3. URL bar (для случая когда QR не отсканировать — копировать manually)
+4. Share button — `📤 Share invite` если Web Share API доступен, `📋 Copy URL` если нет
+
+QR rendering memo'ится по `[shareUrl, T.textPrimary, T.bg]` — не пересчитывается на каждый `me.ready` toggle. PlayerSlot rerender'ы дешёвые.
+
+### Тесты
+
+19 новых в `qrCode.test.ts`:
+- `renderQrSvg`: 11 тестов (valid SVG markup, default sizes/colors, custom opts, empty input, long URL, different outputs for different inputs, ECC variants, graceful empty for overflow)
+- `tryWebShare`: 4 теста (no API, success, AbortError as success, other errors → false)
+- `isWebShareAvailable`: 3 теста (undefined, function, non-function)
+
+### Bundle impact
+
+| Файл | Было (Day 18) | Стало (Day 19) | Δ |
+|---|---|---|---|
+| index.js raw | 167 KB | 189 KB | +22 KB |
+| index.js gzip | 49.6 KB | 58.7 KB | +9.1 KB |
+
+Весь рост — `qrcode-generator` lib. Приемлемо для функциональности.
+
+### Web Share API browser support
+
+| Browser | Support |
+|---|---|
+| Safari iOS 12.2+ | ✅ |
+| Chrome Android 75+ | ✅ |
+| Safari macOS 14+ | ✅ |
+| Chrome desktop | ❌ → fallback to copy |
+| Firefox | ❌ → fallback to copy |
+
+На desktop пользователь увидит 📋 Copy URL (как раньше). На phone — нативный share sheet с WhatsApp/Telegram/AirDrop.
+
+### Следующие шаги
+
+- Day 20: дальнейший polish — могут включать first-time tooltip, in-match chat (?), background ambient loop (?), или начало Stage 9 (matchmaker + БД).
+
+---
+
 ## Stage 8 · Day 18 — Procedural WebAudio FX + mute toggle ✓
 **Дата:** 2026-05-29  
 **Коммит:** `e08aa9c` · tag `day-18-stage8-complete` · gh-pages `bd7661b`  
