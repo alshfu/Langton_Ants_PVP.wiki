@@ -5,6 +5,114 @@
 
 ---
 
+## Stage 8 · Day 31 — Bot opponent с 3 difficulty levels ✓
+**Дата:** 2026-05-30  
+**Коммит:** `8647243` · tag `day-31-stage8-complete` · gh-pages `62a2855`  
+**Тесты:** 490/490 ✓ (+15 botPlayer)
+
+### Проблема: hosting → никто не приходит → застрял
+
+Открываешь room URL на десктопе, видишь lobby ждёшь opponent'а. Шарашь QR код, копируешь URL — никто. Стандартная PvP problem на ранних стадиях projects'а: нет critical mass игроков.
+
+Day 31 решение: **client-side bot opponent**. Open secondary WS connection в той же tab, joins room как regular player, auto-Ready, deploys periodically. ZERO server changes — server видит бота как обычного player'а.
+
+### Architecture: dual-WS в одной tab
+
+```
+[Browser tab]
+├─ wsRef (primary) — real player connection
+└─ botRef (BotPlayer) — secondary WS
+     ↓
+  Same room → server sees 2 connections → match starts
+```
+
+Когда матч заканчивается — bot disconnects. Если user закрывает tab — оба WS обрываются.
+
+### 3 difficulty levels
+
+| Difficulty | Interval | Opponent bias |
+|---|---|---|
+| Easy   | 50 ticks (~5s) | 0.0 (uniform) |
+| Normal | 30 ticks (~3s) | 0.5 (50% opp half) |
+| Hard   | 15 ticks (~1.5s) | 0.85 (mostly opp quadrant) |
+
+**Opponent bias** определяет вероятность что deploy идёт в противоположный квадрант (aggressive territory grab vs random spread). Without sim state tracking, это **simple heuristic** — для slot 0 opp area = верхне-правая половина, для slot 1 — нижне-левая. Соответствует defaultMatchConfig spawn positions ((5,5) vs (54,54)).
+
+### Pure helpers (testable)
+
+```ts
+shouldDeploy(currentTick, lastDeployTick, difficulty): boolean
+pickDeployLocation(gridW, gridH, mySlot, difficulty, rng?): { x, y }
+botDisplayName('easy'): "🤖 Bot (Easy)"
+isBotNickname('🤖 Bot (Easy)'): true
+```
+
+`pickDeployLocation` принимает custom `rng` parameter — для тестов можем mock random function и проверить точные coordinates. Hard со slot=0 + rng=0.5 → точно в (45, 45) центр opp quadrant.
+
+### BotInviteDialog UI
+
+Modal-overlay из lobby Play vs Bot button:
+
+```
+🤖 PLAY VS BOT
+Choose difficulty. The bot will join immediately
+and the match starts.
+
+🟢 Easy
+   Slow + random deploys. Good for testing the game.
+🟡 Normal
+   Moderate speed, aims for your side.
+🔴 Hard
+   Fast + aggressive. Targets your territory.
+
+[Cancel]
+```
+
+3 buttons + Cancel. Esc + backdrop click close. Hover effect changes border to accent. Animated entry (scale 0.85→1, 250ms).
+
+### LobbyView wire
+
+Под Share button:
+```
+[📤 Share invite]
+─────── OR ───────
+[🤖 Play vs Bot]
+```
+
+OR divider — semantic separator. Bot button:
+- `botSpawned=false`: "🤖 Play vs Bot" (primary)
+- `botSpawned=true`:  "⏳ Bot joining..." (disabled)
+
+PlayerSlot detects bot by `isBotNickname()` → shows 🤖 icon вместо 👤. Other UI (Ready badge, name) — same.
+
+### Bot lifecycle
+
+```
+new BotPlayer({url, roomCode, difficulty})
+  .start() → connect WS → send join_room → onMessage handler
+    on room_joined → send set_ready=true
+    on match_starting → store config, reset lastDeployTick
+    on match_tick → maybeDeploy(): shouldDeploy + pickLocation + send deploy
+    on match_ended → stop() → close WS
+```
+
+Bot **не запрашивает rematch** — disconnect on match_ended. User может попросить нового бота через Play vs Bot если хочет реванш.
+
+### Bundle
+
+| | Day 30 | Day 31 | Δ |
+|---|---|---|---|
+| index.js raw | 219.5 KB | 225.8 KB | +6 KB |
+| index.js gzip | 67.8 KB | 69.5 KB | +1.7 KB |
+
+Самый большой growth с Day 25 music. ~300 строк BotPlayer + ~150 строк Dialog + wire.
+
+### Следующие шаги
+
+- Day 32+: custom win conditions (host выбирает в lobby), menu Quick Play vs Bot, или Stage 9.
+
+---
+
 ## Stage 8 · Day 30 — Match preview card в Lobby ✓
 **Дата:** 2026-05-30  
 **Коммит:** `c301494` · tag `day-30-stage8-complete` · gh-pages `0dea46f`  
