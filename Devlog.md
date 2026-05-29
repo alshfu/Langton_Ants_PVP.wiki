@@ -5,6 +5,55 @@
 
 ---
 
+## Stage 8 · Day 15 — Edge cases: graceful shutdown + orphan lobby ✓
+**Дата:** 2026-05-29  
+**Коммит:** `fb82e10` · tag `day-15-stage8-complete`  
+**Тесты:** **359/359 ✓** (126 web + 131 core + **102** mvp-server)
+
+### Graceful server shutdown
+
+`MvpServer.stop()` теперь **сначала уведомляет** активные матчи через `match.endWith(null, 'server_shutdown')` → broadcast `match_ended` с понятным reason. Только после этого закрывает WSS + http.Server. Раньше клиенты видели "connection lost", теперь — корректный финальный banner с label "Server is restarting — match cut short".
+
+Для матчей в фазе countdown — broadcast `error(SERVER_SHUTDOWN)` так что клиент покажет `error` phase вместо вечного "Match starting in..." spinner'а.
+
+### Orphan lobby timeout
+
+Новый guard против "1 player навечно сидит в lobby" — в реальном PvP это удерживало бы room слот зря.
+
+```ts
+ServerContext.lobbyTimeoutMs = 600_000  // 10 минут default
+                                         // test override: 80-200ms
+```
+
+**Lifecycle:**
+- 1-й player в room → `armLobbyTimeout` (start timer)
+- 2-й player пришёл → `disarmLobbyTimeout` (clear)
+- Если 10 мин не пришёл — timer fires → `ROOM_TIMEOUT` error остающимся + cleanup room
+- На disconnect 2-го (status вернулся в lobby) → re-arm
+
+Клиент: `ROOM_TIMEOUT` + `SERVER_SHUTDOWN` в `MatchScreen` error handler идут в fatal `setPhase('error')`, ErrorView показывает локализованный message + Back to menu button.
+
+### Disconnect during countdown — verified clean
+
+Существующий `cancelMatchCountdown` (Day 4) + `leaveCurrentRoom` уже корректно отрабатывают: countdown timer cleared, status → lobby, оставшийся player получает `room_updated` с 1 человеком. Добавил explicit test чтобы это поведение не сломалось рефакторами.
+
+### Тесты (+4 mvp-server)
+
+- **server.stop() → match_ended broadcast** — клиент получает `reason='server_shutdown'` до WS close
+- **orphan lobby timeout** — 1 player, timer fires → `ROOM_TIMEOUT`
+- **2-й до timeout → no fire** — disarm работает, room продолжает жить
+- **disconnect during countdown** — countdown cancelled, оставшийся видит `room_updated` 1 player, match_started НЕ приходит
+
+### Deploy
+
+VPS обновлён через `git pull && systemctl restart langton-arena`. Live на `wss://alshfu.com` с graceful shutdown поведением — следующий перезапуск сервера будет видимым/понятным для активных игроков.
+
+### Следующие шаги
+
+- Day 16-20: polish — UI улучшения, проверка mobile, рассмотрение mod-message reply на отвергнутый r/playmygame пост, опционально матч-сервер health metrics
+
+---
+
 ## Stage 8 · Day 14 — Rate limiting + error budget ✓
 **Дата:** 2026-05-29  
 **Коммит:** `5c05a22` · tag `day-14-stage8-complete`  
