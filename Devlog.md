@@ -5,6 +5,62 @@
 
 ---
 
+## Stage 8 · Day 16 — High-contrast 10-player palette ✓
+**Дата:** 2026-05-29  
+**Коммит:** `0ed890e` · tag `day-16-stage8-complete` · gh-pages `1a182e4`  
+**Тесты:** 359/359 ✓ (без изменений — цвета не хардкодились в тестах)
+
+### Проблема
+
+Прежняя `PLAYER_PALETTE` имела **5 пар похожих оттенков**:
+
+| дубликат | старые слоты |
+|---|---|
+| Crimson ≈ Magenta (оба ~hue 340°) | 0 и 7 |
+| Amber ≈ Sunflower (оба желтые) | 3 и 8 |
+| Azure ≈ Sky (оба голубые) | 1 и 9 |
+| Mint ≈ Teal (оба зелёно-бирюзовые) | 2 и 6 |
+| Tangerine ≈ Crimson (оба тёпло-красные) | 5 и 0 |
+
+При 10-player матчах половина игроков получала почти одинаковый цвет — невозможно отслеживать кто чей.
+
+### Решение: 36° hue rotation
+
+Чистая ротация по color wheel: `H = idx × 36°`, `S = 90%`, `L = 60%`. Любые 2 соседних цвета имеют ровно 36° hue distance — perceptually distinct. L=60% подобран чтобы цвета "поппали" на тёмном bg (#0E0B1F) без выгорания.
+
+| idx | hue | hex | name | shape |
+|---|---|---|---|---|
+| 0 | 0° | `#F53D3D` | Crimson | circle |
+| 1 | 36° | `#F5AB3D` | Tangerine | triangle |
+| 2 | 72° | `#D0F53D` | Lemon | hexagon |
+| 3 | 108° | `#62F53D` | Lime | diamond |
+| 4 | 144° | `#3DF587` | Mint | star |
+| 5 | 180° | `#3DF5F5` | Cyan | cross |
+| 6 | 216° | `#3D87F5` | Azure | square |
+| 7 | 252° | `#623DF5` | Indigo | pentagon |
+| 8 | 288° | `#D03DF5` | Violet | octagon |
+| 9 | 324° | `#F53DAB` | Magenta | ring |
+
+**Shape остаётся secondary signal** для color-blind игроков — даже если 2 цвета сливаются в каком-то типе CVD (deuteranopia, protanopia), уникальная форма (circle/triangle/diamond/...) выручит.
+
+### Server matchConfig
+
+`p0` = Crimson `#F53D3D`, `p1` = Cyan `#3DF5F5` (180° apart — максимально удалённая пара). Раньше было `#FF5470` (Crimson) vs `#4DA8FF` (Azure) — теперь pair-distance с 144° до 180°.
+
+### Presets
+
+`/public/presets/*.json` сохраняют свои hardcoded цвета — это frozen art (кураторы выбрали гармоничные сочетания внутри одного пресета). Их можно регенерить через `npm run build-presets` при желании.
+
+### Deploy
+
+Frontend gh-pages передеплоен. Server VPS перезапущен.
+
+### Следующие шаги
+
+- Day 17-20: дальнейший polish — могут включать mobile responsive testing, optional sound effects, или дальнейшие UX улучшения
+
+---
+
 ## Stage 8 · Day 15 — Edge cases: graceful shutdown + orphan lobby ✓
 **Дата:** 2026-05-29  
 **Коммит:** `fb82e10` · tag `day-15-stage8-complete`  
