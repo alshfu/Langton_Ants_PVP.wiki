@@ -5,6 +5,86 @@
 
 ---
 
+## Stage 8 · Day 18 — Procedural WebAudio FX + mute toggle ✓
+**Дата:** 2026-05-29  
+**Коммит:** `e08aa9c` · tag `day-18-stage8-complete` · gh-pages `bd7661b`  
+**Тесты:** 369/369 ✓ (+10 audio)
+
+### Цель
+
+После Дня 17 (mobile responsive) PvP-матч стал visually playable на телефоне. Но **звукового feedback'а не было вообще** — countdown шёл молча, тапы по канвасу — без отклика, match end — overlay появлялся без acoustic punctuation. Игра ощущалась как анимированная превью, а не как игра.
+
+### Решение: procedural WebAudio
+
+Заменил `audio.ts` stub на реальную реализацию через WebAudio API. **Звуки синтезируются процедурно** — oscillators + ADSR envelope, никаких .mp3/.wav ассетов, никакого network round-trip. Bundle вырос всего на 3 КБ (gzip +1 КБ).
+
+| Sound | Wave | Freqs (Hz) | Use case |
+|---|---|---|---|
+| `countdown_beep` | sine | 660 | 3, 2, 1 ticks |
+| `countdown_go` | triangle | 880 + 1320 двойной hit | GO! |
+| `deploy` | square | 1400 + 800 click + tail | Tap feedback |
+| `victory` | triangle | 523 / 659 / 784 / 1046 arpeggio | C-E-G-C major |
+| `defeat` | sine | 659 / 523 / 440 descending | E-C-A minor |
+| `tie` | sine | 440 | Neutral A4 |
+
+### Autoplay-policy compliance
+
+Chrome/Safari блокируют создание AudioContext до user gesture. Решение: **lazy ctx**. `getCtx()` создаёт AudioContext только на первом `play()`. Если context в state `'suspended'` (до user gesture) — `void c.resume().catch(...)`. Первый звук может пропасть, но как только пользователь кликнет Ready в lobby — все subsequent звуки громкие.
+
+### Wire в MatchScreen
+
+```ts
+// countdown beeps на crossing'е секунды
+useEffect(() => {
+  if (phase !== 'countdown') { lastBeepSecRef.current = -1; return; }
+  const sec = Math.ceil(countdownRemaining / 1000);
+  if (sec !== lastBeepSecRef.current && sec >= 0 && sec <= 3) {
+    lastBeepSecRef.current = sec;
+    if (sec === 0) fx.play('countdown_go');
+    else fx.play('countdown_beep');
+  }
+}, [phase, countdownRemaining]);
+
+// deploy click feedback
+const handleDeployClick = useCallback((x, y) => {
+  // ... send + ghost ...
+  fx.play('deploy');
+}, []);
+
+// match end based on outcome
+useEffect(() => {
+  if (phase !== 'finished' || !matchResult) return;
+  const winnerIdx = matchResult.winnerId
+    ? Number(matchResult.winnerId.replace(/\D/g, '')) : null;
+  if (winnerIdx == null) fx.play('tie');
+  else if (winnerIdx === myPlayerIdxRef.current) fx.play('victory');
+  else fx.play('defeat');
+}, [phase, matchResult]);
+```
+
+### Mute toggle
+
+🔊/🔇 иконка в top bar MatchScreen. Click → `fx.setMuted()` + persist в `localStorage` под `langton.audio.muted`. Default unmuted (стандарт игр). Pre-existing mute state читается на module load — следующая сессия помнит выбор.
+
+### Тесты
+
+10 новых тестов в `audio.test.ts`:
+- Mute toggle persistence (3 теста)
+- SSR-safe play() когда нет AudioContext (6 тестов)
+- WebAudio mock smoke — что oscillator'ы действительно создаются (2 теста)
+
+Всего 369/369: 136 web (+10) + 131 core + 102 mvp-server.
+
+### Регрессии
+
+Нет. `index.js` bundle 164 → 167 KB (gzip 48.5 → 49.6 KB). Все 359 предыдущих тестов проходят.
+
+### Следующие шаги
+
+- Day 19-20: QR code в lobby для phone share, first-time onboarding tooltip, или дальнейший audio (background ambient loop, voice line-up).
+
+---
+
 ## Stage 8 · Day 17 — Mobile responsive PvP match ✓
 **Дата:** 2026-05-29  
 **Коммит:** `75a785f` · tag `day-17-stage8-complete` · gh-pages `07f6d52`  
