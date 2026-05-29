@@ -5,6 +5,88 @@
 
 ---
 
+## Stage 8 · Day 28 — Music + milestones в Sandbox ✓
+**Дата:** 2026-05-29  
+**Коммит:** `90c002d` · tag `day-28-stage8-complete` · gh-pages `2ee0daf`  
+**Тесты:** 463/463 ✓ (без новых — pure helpers покрыты в Day 25/27)
+
+### Проблема: Sandbox имел SFX но не имел music
+
+После Day 22 в Sandbox работали `deploy` click, `ui_click` для UI, `victory/tie` для match end. Но **dynamic music** из Day 25 и **milestone stingers** из Day 27 жили только в PvP MatchScreen. Sandbox в run mode шёл в тишине (кроме изолированных SFX events).
+
+### Sandbox-specific rules для music
+
+Music engine добавлен в SandboxScreen с **более строгими** условиями:
+
+| Mode | Music | Reason |
+|---|---|---|
+| `edit` | stopped | Пользователь конфигурирует — тишина |
+| `playback` | stopped | Recorded session должен play silently |
+| `run` + paused | stopped | Pause — implicit "silence" intent |
+| `run` + !paused | playing | Active симуляция — full music |
+
+При смене mode на edit/playback — milestone state cleared (`firedMilestonesRef.current.clear()` + `prevScoreboardRef = null`). Это даёт fresh start при новом experimental run.
+
+### Multi-player perspective
+
+В PvP всегда 2 игрока, поэтому "opponent" = `players[!me]`. В Sandbox может быть 2-10 игроков. Решение:
+
+```ts
+const oppEntry = scoreboard.entries
+  .filter((e) => e.playerIdx !== activeIdx)
+  .sort((a, b) => b.cells - a.cells)[0]; // best non-me
+```
+
+"Opponent" для milestone detection = **лидер среди не-меня**. Это значит:
+- В 3-player режиме milestone'ы реагируют на самого опасного opponent'а
+- Если я доминирую — comeback не trigger'нет потому что я уже впереди всех
+- Если я behind two players, и обгоняю одного — это lead change
+
+### Scoreboard в onTick
+
+Добавил в существующий `onTick` callback после `computeCellCountsByOwner`:
+
+```ts
+if (rt.mode === 'run') {
+  setScoreboard(computeScoreboard(
+    sim,
+    cfg.players.map((p) => ({ id: p.id, name: p.name })),
+    cfg.players.map((p) => p.color),
+  ));
+}
+```
+
+Только в run mode — в edit/playback computeScoreboard это microsecond но почему-то нагружать. На switchToEdit отдельный useEffect clear'ает `setScoreboard(null)`.
+
+### Intensity math
+
+Та же что в MatchScreen но с fallback на 300 ticks если winCondition не time-based:
+
+```ts
+const threshold = winCond.kind === 'time' ? winCond.threshold : 300;
+const tickProgress = Math.min(1, statsTick / threshold);
+let intensity = 0.4 + tickProgress * 0.5;
+if (tickProgress > 0.8) intensity = 1;
+if (delta < 5) intensity = Math.min(1, intensity + 0.15);
+```
+
+Sandbox preset'ы с большими полями и без win condition будут просто на intensity 0.4 (base) — спокойная музыка для observation, не cliff-climbing.
+
+### Bundle
+
+| | Day 27 | Day 28 | Δ |
+|---|---|---|---|
+| index.js raw | 214 KB | 216 KB | +1.5 KB |
+| index.js gzip | 66.3 KB | 66.9 KB | +0.6 KB |
+
+Чистое wire — все helpers (computeScoreboard, music, moodFromDelta, detectMilestones) переиспользованы из Days 25-27.
+
+### Следующие шаги
+
+- Day 29+: in-match HP indicator per player, spectator mode, или start Stage 9.
+
+---
+
 ## Stage 8 · Day 27 — Match milestone stingers + banners ✓
 **Дата:** 2026-05-29  
 **Коммит:** `1750693` · tag `day-27-stage8-complete` · gh-pages `17683ab`  
