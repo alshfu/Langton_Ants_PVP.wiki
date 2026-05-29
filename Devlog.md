@@ -5,6 +5,97 @@
 
 ---
 
+## Stage 8 · Day 30 — Match preview card в Lobby ✓
+**Дата:** 2026-05-30  
+**Коммит:** `c301494` · tag `day-30-stage8-complete` · gh-pages `0dea46f`  
+**Тесты:** 475/475 ✓ (+8 preview)
+
+### Проблема: Ready без знания что играть
+
+Игрок открывает room URL, попадает в lobby, видит:
+- Свой nickname + opponent nickname
+- Ready button
+- QR код для invite
+
+И не знает **что играть**. Размер поля? Длительность? Правила? Mutations? Win condition? Как присоединиться к Counter-Strike матчу без знания карты — нажимаешь Accept в надежде что не de_aztec в третий раз подряд.
+
+### MatchPreviewCard
+
+```
+┌─ MATCH PREVIEW ─────────────┐
+│ 🗺 Field          🐜 Ants  │
+│   60×60 square      3 per player │
+│ ⏱ Duration        👥 Players │
+│   30s               up to 2  │
+│ 🔁 Topology       ⚙ Rule    │
+│   torus             Classic (RL)│
+│ 🧬 Mutations      🏆 Win    │
+│   On (Halo)         Most territory│
+└─────────────────────────────┘
+```
+
+8 rows × 2 columns. Каждая row: icon + label (uppercase muted) + value (textPrimary).
+
+### STAGE8_DEFAULT_PREVIEW хардкод
+
+Stage 8 PvP MVP всегда играет один и тот же config (server `defaultMatchConfig.ts`). Поэтому клиент просто хардкодит preview соответствующий server'у:
+
+```ts
+{
+  width: 60, height: 60,
+  topology: 'torus',
+  gridType: 'square',
+  antsPerPlayer: 3,
+  maxPlayers: 2,
+  ruleLabel: 'Classic (RL)',
+  mutationsEnabled: true,
+  durationSeconds: 30,  // 300 ticks / 10 TPS
+  winLabel: 'Most territory',
+}
+```
+
+8 тестов validate'ят соответствие server config'у:
+- 60×60 dimensions
+- torus topology
+- 30s = 300 / 10 calculation
+- 3 ants per player
+- 2 max players
+- Mutations enabled
+- Win = territory
+- Rule contains "Classic"
+
+### Stage 9 TODO
+
+Когда host'ы получат custom config selection в Stage 9 — server будет посылать `match_preview` в `room_joined` message. Клиент заменит `STAGE8_DEFAULT_PREVIEW` на dynamic data. Component API не изменится — он уже принимает `data: MatchPreviewData`.
+
+### Wire в LobbyView
+
+Между PlayerSlots и Ready button:
+
+```jsx
+<PlayerSlot ... me />
+<PlayerSlot ... opponent />
+<MatchPreviewCard data={STAGE8_DEFAULT_PREVIEW} />
+<Button>Ready</Button>
+```
+
+Игрок видит config **до** того как нажмёт Ready — может informed решение.
+
+### Bundle
+
+| | Day 29 | Day 30 | Δ |
+|---|---|---|---|
+| index.js raw | 217.7 KB | 219.5 KB | +2 KB |
+| index.js gzip | 67.4 KB | 67.8 KB | +0.5 KB |
+
+Cheap. Компонент ~120 строк, тесты ~40.
+
+### Следующие шаги
+
+- Day 31+: Sandbox HUD parity (LiveScoreboard overlay), spectator mode, или Stage 9 (matchmaker + custom config).
+
+---
+
 ## Stage 8 · Day 29 — Match HUD: ants, timer, critical pulse ✓
 **Дата:** 2026-05-30  
 **Коммит:** `ea1b517` · tag `day-29-stage8-complete` · gh-pages `db4b71a`  
