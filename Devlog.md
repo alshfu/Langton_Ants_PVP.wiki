@@ -5,6 +5,96 @@
 
 ---
 
+## Stage 8 · Day 33 — Smart bot (sim tracking + frontier targeting) ✓
+**Дата:** 2026-05-30  
+**Коммит:** `09244e1` · tag `day-33-stage8-complete` · gh-pages `6024157`  
+**Тесты:** 529/529 ✓ (+26 smart bot helpers)
+
+### Проблема: Day 31 бот был тупой
+
+Day 31 бот делал **completely random deploys**:
+- Easy: random anywhere
+- Normal: 50% в opp's quadrant
+- Hard: 85% в opp's quadrant
+
+Никакого знания о реальной территории. Бот мог:
+- Deploy'ить на чужие cells (waste — server reject)
+- Deploy'ить в пустоту (далеко от any action)
+- Игнорировать что соперник доминирует
+- Быть predictable по timing (fixed interval)
+
+### 4 механизма smart'инга
+
+**1. Sim state tracking**
+
+Бот теперь maintain'ит свой engine instance:
+```ts
+on match_starting: sim = makeLangtonState(config, ants, seed, ...)
+on match_tick:
+  while (sim.tick < msg.tick) stepLangton(sim);
+  for (d of msg.deploys) applyDeployAction(sim, d, config);
+```
+
+`sim.owner` array даёт **realtime accurate** территорию.
+
+**2. Frontier targeting (`pickSmartDeployLocation`)**
+
+`findFrontierCells(sim, mySlot, strictEnemy)` — мои клетки adjacent к non-my (или strictly enemy в Hard). O(W×H) single pass — microseconds на 60×60.
+
+Per difficulty:
+
+| | smartProbability | strictEnemy |
+|---|---|---|
+| Easy | 0% (always random) | — |
+| Normal | 40% | false (neutral counts) |
+| Hard | 70% | true (enemy only) |
+
+Fallback на legacy random когда:
+- sim null (very early in match)
+- frontiers empty (start или isolated)
+
+**3. Jittered intervals (`shouldDeployJittered`)**
+
+```ts
+const jitter = (random() - 0.5) * 2 * jitterFactor; // -0.2..+0.2
+const adjustedInterval = Math.round(baseInterval * (1 + jitter));
+```
+
+±20% randomness — bot не предсказуем по ритму. Human player не может say "OK у бота deploy каждые ровно 1.5s, я брошу свой между".
+
+**Initial burst**: первые 3 deploys на `INITIAL_BURST_INTERVAL = 8` (~0.8s) — establishing position в первой секунде матча.
+
+**4. Adaptive Hard (`isPanicMode`)**
+
+```ts
+if (oppPercent > myPercent + 5) panic = true;
+if (panic) interval = max(5, interval * 0.5);
+```
+
+Только для Hard. Если я отстаю на >5% территории → деплои в 2 раза быстрее. Создаёт "fightback" feel — Hard becomes aggressive when losing.
+
+### Тесты: 41 (15 old + 26 new)
+
+Pure helpers — все testable без real WS:
+- `shouldDeployJittered`: 5 (same tick, burst, panic, jitter ranges, clamp)
+- `findFrontierCells`: 7 (empty, all-mine, adjacency, strict-enemy, multiple, mySlot=1)
+- `pickSmartDeployLocation`: 4 (null sim, easy always random, hard picks frontier, no-frontier fallback)
+- `computeMyTerritoryPercent`: 4 (25%, 100%, 0%, mySlot=1)
+- `isPanicMode`: 6 (only hard, >5% threshold, no-panic при leading, null sim, wild ignored)
+
+### Bundle
+
+| | Day 32 | Day 33 | Δ |
+|---|---|---|---|
+| index.js raw | 227.2 KB | 229.6 KB | +2.4 KB |
+| index.js gzip | 70.2 KB | 71.0 KB | +0.8 KB |
+
+### Следующие шаги
+
+- Day 34+: custom win conditions (host выбирает в lobby), bot v2 (replay engine for сильнее AI), или Stage 9.
+
+---
+
 ## Stage 8 · Day 32 — PvP entry на главное меню ✓
 **Дата:** 2026-05-30  
 **Коммит:** `4369fa7` · tag `day-32-stage8-complete` · gh-pages `dab41b0`  
