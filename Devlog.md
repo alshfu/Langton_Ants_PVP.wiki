@@ -5,6 +5,80 @@
 
 ---
 
+## Stage 8 · Day 23 — Rematch flow ✓
+**Дата:** 2026-05-29  
+**Коммит:** `0edb7c7` · tag `day-23-stage8-complete` · gh-pages `e0801c5`  
+**Тесты:** 407/407 ✓ (170 web + 131 core + **106 mvp-server**, +4)
+
+### Проблема
+
+Раньше после PvP матча "Play Again" просто возвращал в menu. Чтобы сыграть ещё, оба игрока должны были снова открыть room URL, снова Ready up. Friction. С QR кодом из Day 19 это стало быстрее, но всё равно 30-секундный downtime между матчами.
+
+### Protocol additions
+
+`langton-arena-backend/core/src/protocol/stage8.ts`:
+- `ClientMessage += { type: 'request_rematch' }`
+- `ServerMessage += { type: 'rematch_status'; bothAgreed: boolean; agreedClientIds: string[] }`
+- `ServerMessage += { type: 'rematch_reset' }`
+
+### Server state machine
+
+`Room.rematchRequests: Set<clientId>` + `rematchTimeoutHandle: NodeJS.Timeout`.
+
+```
+match_ended → status='finished' → ждём request_rematch
+  ↓
+P1 шлёт request_rematch → record intent → broadcast rematch_status
+                                                       (bothAgreed=false)
+  ↓
+60s timeout арм'ится — если P2 не ответит, очистка intents
+  ↓
+P2 шлёт request_rematch → record → broadcast rematch_status (bothAgreed=true)
+                                  → resetForRematch()
+                                     ↓
+                                     cleanup activeMatch + ready=false
+                                     status='lobby'
+                                     broadcast rematch_reset
+                                     broadcast room_updated
+```
+
+### Client UX в FinishedView
+
+- `iRequestedRematch=false` → button: 🔁 Play again
+- click → `iRequestedRematch=true` + disabled + label "⏳ Waiting for opponent..."
+- Если оппонент кликнул первым (получаем rematch_status с opp.clientId в agreedClientIds) — показывается green hint banner "🔁 Opponent wants a rematch — click Play again to accept"
+- На `rematch_reset` → clear matchResult/scoreboard/ghosts/stepSignal → phase='lobby'. Видим lobby с Ready toggle — можем стартовать новый матч.
+
+### Tests
+
+4 новых server-side в `MvpServer · Day 23 rematch` describe:
+
+| Test | Что проверяет |
+|---|---|
+| оба request_rematch | rematch_reset + room_updated с ready=false |
+| pre-match-end | request_rematch → MATCH_NOT_ACTIVE error |
+| после reset | оба set_ready → новый match_starting |
+| вне room | request_rematch → NOT_IN_ROOM error |
+
+Server tests 102 → 106. Web tests 170/170 (без новых — FinishedView рефактор покрыт E2E на проде).
+
+### Bundle
+
+| | Day 22 | Day 23 | Δ |
+|---|---|---|---|
+| index.js raw | 195 KB | 196 KB | +1 KB |
+| index.js gzip | 60.6 KB | 60.9 KB | +0.3 KB |
+
+### Deploy
+
+Frontend gh-pages передеплоен. **VPS server перезапущен** — Day 23 ввёл новые WS messages, без рестарта server не понимал бы `request_rematch`.
+
+### Следующие шаги
+
+- Day 24+: spectator mode (3-rd connection в room смотрит без play), in-match HP indicator, first-time tooltip, или начало Stage 9 (matchmaker + БД).
+
+---
+
 ## Stage 8 · Day 22 — Wire audio FX into Sandbox ✓
 **Дата:** 2026-05-29  
 **Коммит:** `fcc06f3` · tag `day-22-stage8-complete` · gh-pages `fd7b13f`  
