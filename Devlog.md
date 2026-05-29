@@ -5,6 +5,65 @@
 
 ---
 
+## Stage 8 · Day 20 — Live territory scoreboard ✓
+**Дата:** 2026-05-29  
+**Коммит:** `94f8535` · tag `day-20-stage8-complete` · gh-pages `659baa7`  
+**Тесты:** 399/399 ✓ (+11 scoreboard)
+
+### Проблема: PvP без visible competition не ощущается как соревнование
+
+Раньше во время матча игрок видел только канвас + tick counter. Кто ведёт по территории? Узнаёшь только через 30 секунд в FinishedView. Игра ощущалась как наблюдение за чьим-то сэндбоксом, а не как **гонка**. Без visible scoreboard нет petitive tension.
+
+### Решение
+
+**`src/lib/computeScoreboard.ts`** — pure function:
+
+```ts
+computeScoreboard(sim, players, palette): ScoreboardSummary
+// → entries: [{ playerIdx, name, color, cells, percent }, ...] (sorted desc)
+//   totalOwned, totalCells, neutralCells
+```
+
+Use existing `computeCellCountsByOwner(sim)` (engine encoding: `owner[cell] = playerIdx + 1`, neutral=0, wild=255). `~microsecond` на 60×60 grid — безопасно вызывать на каждый tick (10 TPS).
+
+**`LiveScoreboard`** component в MatchScreen:
+
+```
+[🔴 Alice (you)  62.4%  2247]  [🔵 Bob  37.6%  1353]
+```
+
+Per-player card:
+- Coloured dot (с glow effect — соответствует palette)
+- Name + `(you)` суффикс для своего slot'а
+- Bold percent в player color (tabular-nums чтобы цифры не прыгали)
+- Raw cell count в muted color
+
+**Лидер** подсвечивается tinted background (`${color}1A`) + coloured border. **My slot** выделяется inset ring 1.5px — критично для будущих 10-player режимов где легко перепутать своё с чужим. Flex-wrap для адаптива на узких экранах (3+ players на mobile).
+
+### Recompute path
+
+В `handleEngineTick` (вызывается LangtonField'ом после каждого `stepLangton`):
+```ts
+setScoreboard(computeScoreboard(sim, matchConfig.players, palette));
+```
+
+React rerender на 10 FPS не нагружает GPU. 11 тестов покрывают: empty grid, ranking, ties stable order, palette fallback, percent rounding, wild cell handling, 60×60 typical, 3+ players (Stage 9 preview).
+
+### Bundle
+
+| | Day 19 | Day 20 | Δ |
+|---|---|---|---|
+| index.js raw | 189 KB | 191 KB | +2 KB |
+| index.js gzip | 58.7 KB | 59.3 KB | +0.6 KB |
+
+Almost free.
+
+### Следующие шаги
+
+- Day 21+: rematch button (без back в menu), in-match HP indicator per player, first-time onboarding tooltip, или начало Stage 9 (matchmaker + БД).
+
+---
+
 ## Stage 8 · Day 19 — QR code in lobby + Web Share API ✓
 **Дата:** 2026-05-29  
 **Коммит:** `360c667` · tag `day-19-stage8-complete` · gh-pages `e3a860f`  
