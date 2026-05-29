@@ -5,6 +5,102 @@
 
 ---
 
+## Stage 8 · Day 32 — PvP entry на главное меню ✓
+**Дата:** 2026-05-30  
+**Коммит:** `4369fa7` · tag `day-32-stage8-complete` · gh-pages `dab41b0`  
+**Тесты:** 503/503 ✓ (+13 roomCodes)
+
+### Проблема: PvP скрыт за matchmaking screen
+
+Раньше у меню была кнопка "Play" → matchmaking screen с nickname input и опциями подключения. Это classic Steam pattern, но для quick demo / first impression — overhead. Игрок открывает URL, видит "Langton Arena", хочет **сразу** попробовать. Один клик от main page до live game.
+
+### MenuScreen redesign
+
+Hero section + 2 rows actions:
+
+```
+        LANGTON ARENA
+        PvP cellular automata
+        
+   Real-time PvP based on Langton's Ant cellular
+   automaton. Deploy ants, capture territory,
+   outmaneuver your opponent in 30 seconds.
+   
+       [🤖 Play vs Bot]  [👥 Play vs Friend]
+       
+            [★ Sandbox]  [👤 Profile]
+```
+
+- **Tagline** — 1 sentence объясняет game для first-time visitors
+- **Primary row** — 2 large buttons для PvP entry
+- **Secondary row** — small ghost buttons для Sandbox/Profile
+- Responsive font sizes через `clamp(40px, 8vw, 72px)` — мобильные friendly
+
+### roomCodes.ts
+
+```ts
+generateRoomCode(length=6): string
+  // Random из 31-char alphabet без I/l/O/0/1
+  // 31^6 = 887M possibilities
+
+buildMatchUrl(code, bot?: difficulty): string
+  // /?room=XXX[&bot=easy|normal|hard]
+  // encodeURIComponent special chars
+
+isValidRoomCodeChar(ch): boolean
+  // Case-insensitive validation (Stage 9 input filtering)
+```
+
+Alphabet без ambiguous chars — для voice transmission / typing без ошибок. `LANGTON` и `LOST` визуально различимы; `L0ST` (с zero) vs `LOST` (с O) — typo trap.
+
+### Flow: Play vs Bot
+
+```
+Click 🤖 Play vs Bot
+  → BotInviteDialog (reused из MatchScreen Day 31)
+  → Select Easy/Normal/Hard
+  → generateRoomCode() = "QXP4VS"
+  → window.location.href = "/?room=QXP4VS&bot=hard"
+  → MatchScreen mounts, reads ?bot=hard
+  → autoBotTriggeredRef guard
+  → on phase=lobby → spawnBot('hard')
+  → Bot joins, auto-Ready
+  → Both ready → countdown → match
+```
+
+**Idempotent guard**: `autoBotTriggeredRef` — useRef set после первого spawn. Если phase возвращается в lobby (после rematch_reset), bot не spawnится повторно.
+
+### Flow: Play vs Friend
+
+```
+Click 👥 Play vs Friend
+  → generateRoomCode() = "PHGZK4"
+  → window.location.href = "/?room=PHGZK4"
+  → MatchScreen mounts → phase=lobby
+  → User видит QR + share button (Day 19) → шарашь URL друзьям
+```
+
+### Bundle
+
+| | Day 31 | Day 32 | Δ |
+|---|---|---|---|
+| index.js raw | 225.8 KB | 227.2 KB | +1.4 KB |
+| index.js gzip | 69.5 KB | 70.2 KB | +0.7 KB |
+
+Cheap. ~30 строк roomCodes + ~80 строк MenuScreen rewrite + 10 строк MatchScreen auto-bot wire.
+
+### Что осталось из user request
+
+- ✅ Bot opponent с 3 difficulty (Day 31)
+- ✅ PvP режим на главное меню (Day 32)
+- ⏳ Custom win conditions (e.g., "first to >50% и продержаться 1000 ticks") — Day 33+
+
+### Следующие шаги
+
+- Day 33: Custom win conditions в lobby (hold_majority новый kind), или Stage 9.
+
+---
+
 ## Stage 8 · Day 31 — Bot opponent с 3 difficulty levels ✓
 **Дата:** 2026-05-30  
 **Коммит:** `8647243` · tag `day-31-stage8-complete` · gh-pages `62a2855`  
