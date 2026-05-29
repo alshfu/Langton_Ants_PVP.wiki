@@ -5,6 +5,76 @@
 
 ---
 
+## Stage 8 · Day 14 — Rate limiting + error budget ✓
+**Дата:** 2026-05-29  
+**Коммит:** `5c05a22` · tag `day-14-stage8-complete`  
+**Тесты:** **355/355 ✓** (**126** web + **131** core + **98** mvp-server)
+
+### Что сделано
+
+**Sliding-window limiter** в `@langton/core/lib/rateLimit`. Pure logic, testable через `tryHit(now)` (caller передаёт время — production использует `Date.now()`, тесты — фиксированные значения).
+
+```ts
+class SlidingWindowLimiter {
+  tryHit(now): boolean   // true = разрешено + registered, false = lim exceeded
+  count(now): number     // current events in window
+  reset(): void
+}
+
+RATE_LIMITS = {
+  deploy:      { limit: 5,  windowMs: 1_000 },   // 5/sec — anti click-bot
+  message:     { limit: 30, windowMs: 1_000 },   // 30/sec — anti flood
+  errorBudget: { limit: 5,  windowMs: 10_000 },  // 5/10s → disconnect
+}
+```
+
+### Server integration
+
+**`Connection`** получил 3 limiter instances + `recordError(now)` helper. На каждое `error` ответе из router — bumps errorBudget; если ≥5 errors за 10s → `conn.close('error-budget-exceeded')`. RATE_LIMIT_EXCEEDED **сам по себе** не учитывается в budget — иначе rate-limited клиент мгновенно дисконнектится feedback-loop'ом.
+
+**`router.routeMessage`** новая защита:
+1. `messageLimit` gate первым — любое incoming сообщение через bucket. Превышение → `RATE_LIMIT_EXCEEDED` (silent drop).
+2. Все existing `conn.sendError(...)` → `sendErrorWithBudget(conn, ...)` — wrapper отправляет error + увеличивает budget + close на превышении.
+
+**`router.handleDeploy`** дополнительная защита:
+- `deployLimit` gate перед остальными проверками
+- На превышении → `RATE_LIMIT_EXCEEDED` с `context.{x,y,tick}` — client использует тот же `rejectGhost` path для optimistic rollback
+
+### Client integration
+
+`MatchScreen` error handler уже поддерживал rollback для `INVALID_DEPLOY` / `INPUT_TOO_OLD` (Day 10). Добавил `RATE_LIMIT_EXCEEDED` в тот же branch — ghost откатывается, локализованный toast "Too many actions — slow down" (10 локалей уже были готовы из Day 13 артефактов).
+
+### Тесты (+11 core, +5 mvp-server)
+
+**`SlidingWindowLimiter`** (8 тестов):
+- limit boundary (события на границе окна)
+- window expiry (старые события уходят, освобождается слот)
+- rejected hits НЕ занимают слот (бесконечный poll не вытесняет легитимные)
+- count returns current events
+- reset обнуляет
+- limit=0 → всегда false
+- window=0 → каждое событие сразу expired
+
+**`RATE_LIMITS`** presets sanity check (3 теста).
+
+**Day 14 router tests** (5 тестов):
+- messageLimit 31-е блок'ит с RATE_LIMIT_EXCEEDED
+- RATE_LIMIT_EXCEEDED НЕ закрывает connection (100 заблоченных подряд → close=false)
+- 6 malformed → close (budget exceeded)
+- 5 malformed + 1 valid → close=false (budget не превышен)
+- deployLimit 6-й → RATE_LIMIT_EXCEEDED с context для ghost rollback
+
+### Deploy
+
+VPS обновлён через `git pull && systemctl restart langton-arena` — live на `wss://alshfu.com`. Боты-абуз теперь обрублены за 1-2 секунды.
+
+### Следующие шаги
+
+- Day 15: edge cases — countdown cancel mid-flight, server restart graceful, premature disconnect during ready handshake
+- Day 16-20: polish + UI improvements
+
+---
+
 ## Stage 8 · Day 13 — Reconnect with resume token + grace period ✓
 **Дата:** 2026-05-28  
 **Коммит:** `30666f0` · tag `day-13-stage8-complete`  
