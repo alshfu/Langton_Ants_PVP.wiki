@@ -5,6 +5,80 @@
 
 ---
 
+## Stage 8 · Day 21 — Beautiful sound design ✓
+**Дата:** 2026-05-29  
+**Коммит:** `2ad35f3` · tag `day-21-stage8-complete` · gh-pages `95b80b8`  
+**Тесты:** 402/402 ✓ (+3 layered synth)
+
+### Цель: red0 *хороших* звуков, а не "звуков как факт"
+
+Day 18 поставил procedural WebAudio как stub: на каждый event один-два sine/triangle тона. Работало (countdown beep'ался, deploy кликался), но звучало плоско — как digital console beep из 80-х. Day 21 — полноценный звуковой дизайн.
+
+### Bus topology
+
+```
+master ─┬─→ dry (92%) ──────────────────────→ destination
+        └─→ wet (18%) → ConvolverNode → ────→ destination
+                              ↑
+                       synthesized IR
+                  (1.4s exp-decayed white noise, stereo)
+```
+
+Reverb IR не из .wav файла, а синтезируется при первом `getCtx()`: stereo буфер длиной 1.4s, exp-decay rate 3.2, разные random seeds per channel для wideness. Mild room reverb — не cathedral, не bathroom. Каждый sound recipe выбирает свой dry/wet mix (deploy: 100/0 dry-only для тактильной immediacy, countdown_go: 100/60 для cinematic feel).
+
+### Sound recipes
+
+| Sound | Слои | Эффекты |
+|---|---|---|
+| `countdown_beep` | 660Hz sine + 1320Hz octave + 662Hz detuned triangle | Chorus shimmer (3 osc) |
+| `countdown_go` | 120→50Hz sub-kick + 440+880 mid + 1760+2640 shimmer triad + 2200Hz HP noise | Cinematic burst (5 osc + 1 noise) |
+| `deploy` | 800→300Hz body sine sweep + 2200→1400Hz square transient + 1200Hz HP noise | Satisfying click, dry only |
+| `victory` | 5-note arpeggio C5-E5-G5-C6-E6 × (triangle lead + sine sub octave + triangle octave up) + final C-major triad pad | Orchestral fanfare (16 osc) |
+| `defeat` | 4-note Am descending arpeggio E5-C5-A4-F4 + pitch drift 97% + tape-stop pad | Melancholic (8 osc) |
+| `tie` | FM bell — 440Hz carrier × 220Hz modulator, index 200 + 550Hz layer + 220Hz sub | Metallic neutral |
+
+### Helpers (новая палитра)
+
+```ts
+envelope(c, t, attack, hold, release, peak)
+  → ADSR с exponential curves (заменяет старый linear)
+
+osc(c, type, startFreq, endFreq, t, A, H, R, peak, dryMix, wetMix)
+  → single oscillator с optional pitch sweep + bus routing
+
+noiseBurst(c, t, duration, peak, hpFreq, dryMix, wetMix)
+  → white noise через highpass filter — для percussive transients
+
+fmBell(c, carrierFreq, modRatio, modIndex, t, dur, peak, dry, wet)
+  → frequency modulation — даёт inharmonic overtones как у колоколов
+```
+
+### Тесты
+
+Mock factory расширена под full WebAudio API: `createConvolver`, `createBuffer`, `createBufferSource`, `createBiquadFilter`. Smoke тесты проверяют что:
+- `deploy` создаёт 2 osc + 1 noise burst
+- `countdown_go` создаёт ≥5 osc + 1 noise (cinematic burst)
+- `victory` создаёт ≥13 osc (multi-layered fanfare)
+- `tie` использует FM (carrier + mod pairs)
+- `muted` блокирует всё synthesis
+
+Существующие тесты (mute persistence, SSR-safe, setVolume) сохранены.
+
+### Bundle
+
+| | Day 20 | Day 21 | Δ |
+|---|---|---|---|
+| index.js raw | 191 KB | 193 KB | +2.5 KB |
+| index.js gzip | 59.3 KB | 60.2 KB | +0.9 KB |
+
+Почти бесплатно за major sound quality upgrade.
+
+### Следующие шаги
+
+- Day 22+: rematch button, in-match HP indicator per player, first-time tooltip, или начало Stage 9.
+
+---
+
 ## Stage 8 · Day 20 — Live territory scoreboard ✓
 **Дата:** 2026-05-29  
 **Коммит:** `94f8535` · tag `day-20-stage8-complete` · gh-pages `659baa7`  
