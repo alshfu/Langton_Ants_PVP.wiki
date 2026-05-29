@@ -5,6 +5,96 @@
 
 ---
 
+## Stage 8 · Day 29 — Match HUD: ants, timer, critical pulse ✓
+**Дата:** 2026-05-30  
+**Коммит:** `ea1b517` · tag `day-29-stage8-complete` · gh-pages `db4b71a`  
+**Тесты:** 467/467 ✓ (+4 antsAlive)
+
+### Проблема: scoreboard показывал не всё
+
+Day 20 scoreboard показывал только territory %. Игрок не видел:
+1. **Сколько у него alive ants** — критично для тактических решений (нужно ли deploy'ить ещё, у меня уже погибло половина?)
+2. **Сколько времени осталось** — только tick counter, не seconds (10 TPS × 300 = 30s, нужно делить в уме)
+3. **Что я в критическом положении** — нет visual urgency cue когда percent падает к 0
+
+### ScoreboardEntry + antsAlive
+
+```ts
+export interface ScoreboardEntry {
+  // ... existing: playerIdx, name, color, cells, percent
+  antsAlive: number; // Day 29
+}
+```
+
+`computeScoreboard` теперь делает single-pass через `sim.ants`:
+```ts
+for (const ant of sim.ants) {
+  if (ant.dead || ant.owner === 255) continue;
+  antsAliveByPlayer.set(ant.owner, (antsAliveByPlayer.get(ant.owner) ?? 0) + 1);
+}
+```
+
+Owner=255 (wild — спавнен мутацией) не считается у игроков.
+
+### LiveScoreboard визуальные states
+
+| State | Trigger | Visual |
+|---|---|---|
+| Leader | top by cells, totalOwned > 0 | tinted bg `${color}1A` + colored border |
+| Critical | percent < 25 + > 0 | tinted bg `${T.danger}12` + danger border + pulse |
+| Eliminated | antsAlive === 0 | opacity 0.45, percent в T.textMuted |
+| My slot | playerIdx === myIdx | inset ring 1.5px |
+
+**Critical pulse animation**:
+```css
+@keyframes scoreboard-critical-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,69,58,0); }
+  50%      { box-shadow: 0 0 0 4px rgba(255,69,58,0.45); }
+}
+```
+
+Infinite 1.4s cycle, expanding/contracting red glow — urgent feel.
+
+### MatchTimer
+
+Новый компонент в top chips row:
+```
+⏱ 12s / 30s    (normal)
+⏱ 8s  / 30s    (urgent, T.warning, scale pulse 0.6s)
+```
+
+Показывается **только** когда `winCondition.kind === 'time'` (для kills/elimination конца обратный отсчёт бессмысленен).
+
+```ts
+const secondsLeft = Math.ceil((threshold - stepSignal) / (baseTps × speedMultiplier));
+const urgent = secondsLeft <= 10 && secondsLeft > 0;
+```
+
+10-second urgency window подобран чтобы хватало времени на panic deploy но не слишком долго.
+
+### Тесты
+
+4 новых:
+- `antsAlive` 0 if sim.ants пустой
+- normal count (3 alive p0, 2 alive p1, 1 dead skipped)
+- wild (owner=255) ignored
+- eliminated player → 0
+
+Total 15 computeScoreboard tests. Также пришлось исправить milestone test fixtures которые теперь требуют antsAlive field в ScoreboardEntry.
+
+### Bundle
+
+| | Day 28 | Day 29 | Δ |
+|---|---|---|---|
+| index.js raw | 215.7 KB | 217.7 KB | +2 KB |
+| index.js gzip | 66.9 KB | 67.4 KB | +0.5 KB |
+
+### Следующие шаги
+
+- Day 30+: Sandbox scoreboard parity? Spectator mode? Stage 9 start?
+
+---
+
 ## Stage 8 · Day 28 — Music + milestones в Sandbox ✓
 **Дата:** 2026-05-29  
 **Коммит:** `90c002d` · tag `day-28-stage8-complete` · gh-pages `2ee0daf`  
