@@ -5,6 +5,35 @@
 
 ---
 
+## Stage 9.5 — Public replay browser ✓
+**Дата:** 2026-05-31
+**Коммиты:** `4b2e1a37` (feature) · `cb17863b` (alshfu.com routing) · `12348dd4` (devlog)
+**Tests:** server 141/142 (+9 replays API) · web 301/301 · E2E prod 130/131 PASS
+**Deploy:** gh-pages `f7f8c3e3` · VPS active
+
+### Что построили
+
+- **HTTP REST API** на mvp-server (поверх существующего httpServer):
+  - `GET /api/replays?limit&offset&kind&since&finishedOnly` — paginated list
+  - `GET /api/replays/:matchId` — full detail с config + replay payload
+  - OPTIONS preflight + `Access-Control-Allow-Origin: *`
+  - 405/404 для invalid requests
+- **PersistenceLayer**: `queryMatches(q)` + `getMatch(id)`. JsonFilePersistence
+  filters by winCondition.kind + since + finishedOnly, sorts by startedAt desc.
+- **Client `lib/publicReplays.ts`**: smart base URL → `https://alshfu.com`
+  для github.io хостинга (VPS nginx proxy → :8080).
+- **`ReplaysTab.tsx`**: `PublicReplaysSection` above local — filter dropdown
+  (territory/hold_majority/elimination/last_alive), pagination 20/page,
+  click ▶ Play → fetchPublicReplay → Sandbox playback.
+
+### Косяк
+
+`await fetch.json()` returns `unknown` — vitest пропускает, но `pnpm build`
+(tsc strict) валится. Решение: `as any` cast в test-only коде (production
+keeps proper types via fetched-payload schemas).
+
+---
+
 ## Stage 9.4 — Spectator mode ✓
 **Дата:** 2026-05-30
 **Коммиты:** `67ff16bd` (feature) · `8ccf8972` (devlog)
