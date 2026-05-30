@@ -5,6 +5,42 @@
 
 ---
 
+## Stage 9.4 — Spectator mode ✓
+**Дата:** 2026-05-30
+**Коммиты:** `67ff16bd` (feature) · `8ccf8972` (devlog)
+**Tests:** server 132/133 (+8 spectator) · web 301/301 · E2E prod 129/131 PASS
+**Deploy:** gh-pages `f698be67` · VPS active
+
+### Что построили
+
+- **3rd+ connection** в room присоединяется через URL `?spectate=ABCDEF` →
+  MatchScreen mounts с `isSpectator=true`.
+- **Read-only:** все broadcasts получают (room_updated, match_starting,
+  match_tick, match_ended), но deploy/set_ready/rematch reject'ятся
+  с `SPECTATOR_CANT_PLAY` error code.
+- **UI:** "👁 SPECTATOR" badge у зрителей, "👁 N watching" chip у players,
+  "Copy spectator link" button в LobbyView.
+
+### Protocol
+
+ClientMessage.join_room += `spectator?: boolean`
+ServerMessage += `spectator_joined` / `spectator_left` (с SpectatorInfo[])
++ `room_joined.asSpectator?`/`.spectators?` extension
++ `room_updated.spectators?` extension
+
+### Server
+
+`Room.spectators: Connection[]` — broadcast() loops через players AND
+spectators. `handleJoinRoom` ветвится early для spectator path.
+Если матч активен — server шлёт `match_resume_state` чтобы catch up.
+
+### Косяк
+
+При cleanup room'a important — учитывать только players, не spectators.
+Иначе single spec удерживал бы зомби-room с 0 игроков вечно.
+
+---
+
 ## Stage 9.3 — Matchmaking queue ✓
 **Дата:** 2026-05-30
 **Коммиты:** `43e9851` (matchmaker) · `ffdc620` (bot fallback URL + tests) · `c081a412` (handlers + tsc strict) · `da60a730` (devlog)
