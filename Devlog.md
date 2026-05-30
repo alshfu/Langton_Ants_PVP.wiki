@@ -5,6 +5,60 @@
 
 ---
 
+## Stage 9.3 — Matchmaking queue ✓
+**Дата:** 2026-05-30
+**Коммиты:** `43e9851` (matchmaker) · `ffdc620` (bot fallback URL + tests) · `c081a412` (handlers + tsc strict) · `da60a730` (devlog)
+**Tests:** server 124/125 · web 301/301 · E2E prod 130/131 PASS
+**Deploy:** gh-pages `c7a4396` · VPS active
+
+### Что построили
+
+- **Matchmaker** (server) — expanding window pairing:
+  `window = min(400, 50 + 30 × waitSec)`
+  Sweep каждые 2s, status broadcast каждую секунду.
+- **MatchmakingScreen** (client) — WS connect → find_match → spinner +
+  waitSec + queueSize.
+- **Bot fallback** после 60s ожидания — server offers, client UI
+  показывает Easy/Normal/Hard. Accept → `?room=XXX&bot=hard` →
+  `MatchScreen` auto-spawn'ит бота.
+
+### Protocol
+
+ClientMessage += `find_match` / `cancel_matchmaking` / `accept_bot_fallback`
+ServerMessage += `matchmaking_status` / `match_found`
+
+### Косяк
+
+`dispatch` switch ссылался на 3 handler-функции которые не были
+определены. tsc fail при build, но `pnpm test` (vitest) пропускал
+orphan-функции. Урок: build обязателен в pre-deploy chain.
+
+---
+
+## Stage 9.2 — Persistence layer ✓
+**Дата:** 2026-05-28
+**Коммит:** `78f7b65`
+
+Anonymous identity через device-id (UUID в localStorage). Server
+upsert'ит user record, tracks rating (default 1500), totals, wins.
+
+Изначально SQLite — pnpm store conflict. Pivot → **JSON-file
+persistence** (50 строк, zero deps, fits MVP <100 matches/day).
+
+---
+
+## Stage 9.1 — Per-room config selection ✓
+**Дата:** 2026-05-27
+**Коммит:** `73777cb`
+
+Host выбирает в lobby: размер поля, топологию, win condition, TPS.
+Server validate'ит ranges, broadcast'ит `room_config_updated`.
+
+Protocol: `set_room_config` + `room_config_updated` + `NOT_HOST` /
+`INVALID_CONFIG` error codes.
+
+---
+
 ## Stage 8 · Day 34 — hold_majority win condition ✓
 **Дата:** 2026-05-30  
 **Коммит:** `63ccd2d` · tag `day-34-stage8-complete` · gh-pages `98503de`  
