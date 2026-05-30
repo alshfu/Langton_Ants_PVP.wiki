@@ -5,6 +5,94 @@
 
 ---
 
+## Stage 8 · Day 34 — hold_majority win condition ✓
+**Дата:** 2026-05-30  
+**Коммит:** `63ccd2d` · tag `day-34-stage8-complete` · gh-pages `98503de`  
+**Тесты:** 538/538 ✓ (+9 hold_majority + 1 describeWinProgress)
+
+### User request: "первый кто >50% и продержится 1000 ходов"
+
+Из user request (Day 31 chat): _"главное условие победы кто первый захватит >50% территории и продержится 1000 ходов ну и в таком духе"_. Day 34 реализует именно это как новый `WinCondition.kind = 'hold_majority'`.
+
+### Protocol changes
+
+**`core/contract/state.ts`:**
+- `WinConditionKind += 'hold_majority'`
+- `WinCondition` gains optional `holdTicks?: number`
+- `MatchResult` gains optional `holdCounters?: Record<playerId, number>` — used для accumulation между ticks
+
+### Logic
+
+```ts
+function computeHoldMajority(currentTick, thresholdPct, holdTicks, perPlayer, players, prevMatch) {
+  for (each player) {
+    if (territoryPct * 100 >= thresholdPct) {
+      newCounters[id] = (prevCounters[id] ?? 0) + 1;
+    } else {
+      newCounters[id] = 0;  // reset
+    }
+  }
+  // Winner = first player whose counter ≥ holdTicks
+  if (any.counter >= holdTicks) return { finished: true, winnerId, reason: "Held ≥X% for Yt" };
+  return { ...notFinished(), holdCounters: newCounters };
+}
+```
+
+State carry'ится через `prevMatch.holdCounters` — каждый tick получает previous map и updates.
+
+### Examples
+
+| Threshold | Hold ticks | Effective time | Use case |
+|---|---|---|---|
+| 50% | 100 | 10s @ 10 TPS | Casual quick test |
+| 50% | 1000 | 100s | **User's example** — длинная стратегическая игра |
+| 33% | 50 | 5s | 3-player loose threshold |
+| 75% | 200 | 20s | "Dominance" — нужно сильно лидировать |
+
+### describeWinProgress
+
+```ts
+"Hold ≥50% for 100t — leader Alpha 42.0%"
+```
+
+Показывает threshold + leader name + current pct. Если leader ниже threshold, ясно что нужно подняться.
+
+### Тесты — 8 новых для hold_majority
+
+- никто не выше → counters все 0
+- первый tick выше → counter=1
+- accumulate consecutive ticks
+- reset когда упал ниже threshold
+- победа когда counter достигает holdTicks
+- default holdTicks=100 если не задан
+- threshold ровно (>=) триггерит (50% exactly)
+- ties → первый player wins (stable order)
+
+### Stage 8 PvP integration
+
+Server по-прежнему использует `time` для defaultMatchConfig. Чтобы PvP реально использовал `hold_majority`:
+
+**Option A (Stage 8 hotpatch):** изменить `defaultMatchConfig.ts` на server → требует VPS deploy. Все matches будут с hold_majority.
+
+**Option B (Stage 9 proper):** host lobby selector → server принимает per-room config → flexible.
+
+На Day 34 reализован только client-side logic — теперь Sandbox может использовать `hold_majority` (PresetsTab или хардкод config). PvP через `time` пока что.
+
+### Bundle
+
+| | Day 33 | Day 34 | Δ |
+|---|---|---|---|
+| index.js raw | 229.6 KB | 230.3 KB | +0.7 KB |
+| index.js gzip | 71.0 KB | 71.2 KB | +0.25 KB |
+
+Tiny — pure logic addition без UI.
+
+### Следующие шаги
+
+- Day 35+: hold_majority в PvP (server config selection), holdCounter live indicator в scoreboard ("p0 held for 73/100"), preset с hold_majority.
+
+---
+
 ## Stage 8 · Day 33 — Smart bot (sim tracking + frontier targeting) ✓
 **Дата:** 2026-05-30  
 **Коммит:** `09244e1` · tag `day-33-stage8-complete` · gh-pages `6024157`  
