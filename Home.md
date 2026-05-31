@@ -3,7 +3,7 @@
 > Многопользовательская PvP-игра на основе клеточного автомата Лэнгтона.  
 > 2–10 игроков захватывают территорию на общей сетке в реальном времени.
 
-🚀 **Живое приложение:** [alshfu.github.io/Langton_Ants_PVP](https://alshfu.github.io/Langton_Ants_PVP/)
+🚀 **Живое приложение:** [alshfu.com](https://alshfu.com/) _(Stage 9.7 — apex домен, фронт + API + WS на одном origin)_
 
 ![Stage](https://img.shields.io/badge/stage-8.day34_hold_majority-blue?style=flat-square)
 ![Tests](https://img.shields.io/badge/tests-538%2F538_(301%2B131%2B106)-brightgreen?style=flat-square)

@@ -5,6 +5,37 @@
 
 ---
 
+## Stage 9.7 — Переезд на apex домен alshfu.com ✓
+**Дата:** 2026-05-31
+**Tests:** server 164/165 · web 311/311 · E2E на новом URL 129/130 PASS
+
+### Что построили
+
+- **nginx** на VPS: один `server { server_name alshfu.com; ... }` отдаёт:
+  - `/api/*` + `/healthz` → `127.0.0.1:8080`
+  - `/ws` → `127.0.0.1:8080` (Upgrade headers)
+  - `/assets/*` → `try_files $uri =404` + immutable cache
+  - `/` → `try_files $uri $uri/ /index.html` (SPA fallback) из `/var/www/langton/`
+- **Static root** `/var/www/langton/` (`administrator:administrator`).
+- **Vite base** возвращён в `/'` — `GITHUB_ACTIONS` ternary убран.
+- **Client URL helpers** упрощены:
+  - `lib/wsUrl.ts` (новый, single source) — `wss://host/ws` на проде, `ws://localhost:8080` в dev. `MatchScreen` и `MatchmakingScreen` теперь импортируют из него вместо двух дубликатов.
+  - `lib/publicReplays.ts:getApiBaseUrl` — same-origin, github.io→alshfu.com hardcode удалён.
+- **Deploy** через `scripts/deploy-vps.sh` — `npm run build` → `rsync --delete dist/ langton:/var/www/langton/` → curl smoke.
+- **Google OAuth Client ID** пересоздан (новый: `429863211522-o83lcknm5ej08l8oqtq1mh7plqjgk1hi.apps.googleusercontent.com`). Authorized origin теперь только `https://alshfu.com` + `http://localhost:5173`.
+
+### Зачем
+
+С github.io клиент пытался открыть `wss://alshfu.github.io:8080` (порт не существует — :8080 на VPS только loopback) и делал cross-origin `https://alshfu.com/api/*` с CORS preflight на каждый запрос. После переезда — один origin, никаких CORS, валидный URL и для WS и для REST, и нужен ровно один Authorized origin в Google OAuth.
+
+### Косяки
+
+- Первый вариант nginx-конфига имел `location = /` с `if ($is_websocket)` внутри + `try_files` — переписал на чистое разделение `location = /ws` для upgrade vs `location /` для статики. Стандартнее, без if-сюрпризов.
+- При первом reload nginx на пустой `/var/www/langton/` отдавал 404 на `/` — положил placeholder `index.html` до rsync.
+- gh-pages branch остаётся как mirror но больше не обновляется (deploy чейн отключён).
+
+---
+
 ## Stage 9.6 — Google OAuth + session JWT ✓
 **Дата:** 2026-05-31
 **Коммиты:** `e926f6c8` (feature)
