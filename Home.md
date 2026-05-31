@@ -3,12 +3,13 @@
 > Многопользовательская PvP-игра на основе клеточного автомата Лэнгтона.  
 > 2–10 игроков захватывают территорию на общей сетке в реальном времени.
 
-🚀 **Живое приложение:** [alshfu.com](https://alshfu.com/) _(Stage 12 — mobile-first, PWA-installable)_
+🚀 **Живое приложение:** [alshfu.com](https://alshfu.com/) _(Stage 12.1 — mobile-first, PWA-installable, 0 overflow/0 small taps)_
 
-![Stage](https://img.shields.io/badge/stage-12_mobile_first-blue?style=flat-square)
+![Stage](https://img.shields.io/badge/stage-12.1_mobile_audit_clean-brightgreen?style=flat-square)
 ![Tests](https://img.shields.io/badge/tests-534%2F535_(web343%2Bsrv191%2F192)-brightgreen?style=flat-square)
 ![Grids](https://img.shields.io/badge/grids-square_%7C_triangle_%7C_hexagonal-blue?style=flat-square)
 ![E2E](https://img.shields.io/badge/E2E_v4.0-129%2F131_PASS-brightgreen?style=flat-square)
+![Mobile](https://img.shields.io/badge/mobile_audit-0_overflow_0_small_taps-brightgreen?style=flat-square)
 ![Vitals](https://img.shields.io/badge/LCP-1836ms-yellow?style=flat-square)
 ![Field](https://img.shields.io/badge/max_field-1000%C3%971000-blue?style=flat-square)
 ![Presets](https://img.shields.io/badge/presets-26-blue?style=flat-square)

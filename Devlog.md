@@ -5,6 +5,35 @@
 
 ---
 
+## Stage 12.1 — Mobile audit fixes ✓
+**Дата:** 2026-06-01
+**Коммиты:** `051f4d33` (taps + audit script) · `c7f76c01` (border-box)
+**Tests:** web 343/343 · tsc clean · mobile audit 0 overflow / 0 small taps на всех 4 экранах
+
+Прод mobile-audit (Playwright iPhone 14) показал, что Stage 12 phase 2 пропустил несколько целей:
+
+### Fixes
+
+- **SandboxScreen top bar** — `✎ Edit` / `▶ Run` toggle buttons были 30×31 на mobile (padding `8px 10px` + fontSize 12). Поднял до 40×40 через `minHeight`/`minWidth: 40` + `fontSize: 16` для иконок. Apple HIG ≥40px.
+- **PresetsTab buttonStyle** (Download / Share / Import) — padding `8px 12px` → `10px 12px` + `minHeight: 40`. Все три кнопки соответствуют HIG.
+- **ReplaysTab Download/Share** — padding `6px 10px` → `10px 10px` + `minHeight: 40`.
+- **Tab content panel** (SandboxScreen) — `width: 100%` + `padding: '12px 12px 80px'` + дефолтный `boxSizing: content-box` давало внешний 414px при viewport 390px. **Все 11 вкладок sandbox** выезжали на 24px вправо. Fix: `boxSizing: 'border-box'`.
+
+### Audit script (`scripts/mobile-audit.mjs`)
+
+Добавлен `hasScrollableAncestor(el)` — проходит по предкам, и если у кого-то `overflow-x: auto/scroll`, элемент пропускается. Иначе TabStrip horizontal (intended scrollable strip с 11 табами) флагал 6 невидимых вкладок как overflow.
+
+### Audit results
+
+| Экран | Overflow | Small taps (<36px) |
+|-------|----------|---------------------|
+| Menu | 0 | 0 |
+| Leaderboard | 0 | 0 |
+| Profile | 0 | 0 |
+| Sandbox | 0 | 0 |
+
+---
+
 ## Stage 12 — Mobile-first interface ✓
 **Дата:** 2026-05-31
 **Коммиты:** `03f589c6` (phase 1) · `fdaf3ba0` (phase 2-4)
