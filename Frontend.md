@@ -58,8 +58,9 @@ src/
 | `LobbyScreen.tsx` | Лобби перед матчем |
 | `MatchScreen.tsx` | Live HUD во время матча |
 | `ResultScreen.tsx` | Итоги, XP/SR дельты |
-| `ProfileScreen.tsx` | Профиль, история, статистика |
-| `SandboxScreen.tsx` | Песочница (web-only) |
+| `ProfileScreen.tsx` | Профиль — свой или чужой по `?user=ID`, ELO/W-L-D, recent matches |
+| `LeaderboardScreen.tsx` | 🏆 Top players by ELO, pagination 25/page, click row → profile |
+| `SandboxScreen.tsx` | Песочница (web-only), mobile-aware (column layout + horizontal TabStrip ≤720px) |
 | `SettingsScreen.tsx` | Настройки (8 категорий) |
 | `ChangelogScreen.tsx` | Список изменений |
 | `CreditsScreen.tsx` | Авторы |

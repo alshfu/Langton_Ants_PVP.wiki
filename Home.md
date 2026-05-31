@@ -3,16 +3,17 @@
 > Многопользовательская PvP-игра на основе клеточного автомата Лэнгтона.  
 > 2–10 игроков захватывают территорию на общей сетке в реальном времени.
 
-🚀 **Живое приложение:** [alshfu.com](https://alshfu.com/) _(Stage 9.7 — apex домен, фронт + API + WS на одном origin)_
+🚀 **Живое приложение:** [alshfu.com](https://alshfu.com/) _(Stage 12 — mobile-first, PWA-installable)_
 
-![Stage](https://img.shields.io/badge/stage-8.day34_hold_majority-blue?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-538%2F538_(301%2B131%2B106)-brightgreen?style=flat-square)
+![Stage](https://img.shields.io/badge/stage-12_mobile_first-blue?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-534%2F535_(web343%2Bsrv191%2F192)-brightgreen?style=flat-square)
 ![Grids](https://img.shields.io/badge/grids-square_%7C_triangle_%7C_hexagonal-blue?style=flat-square)
-![E2E](https://img.shields.io/badge/E2E_v4.0-175%20%E2%9C%85%200_fail_0_warn-brightgreen?style=flat-square)
-![Vitals](https://img.shields.io/badge/LCP-924ms-brightgreen?style=flat-square)
+![E2E](https://img.shields.io/badge/E2E_v4.0-129%2F131_PASS-brightgreen?style=flat-square)
+![Vitals](https://img.shields.io/badge/LCP-1836ms-yellow?style=flat-square)
 ![Field](https://img.shields.io/badge/max_field-1000%C3%971000-blue?style=flat-square)
 ![Presets](https://img.shields.io/badge/presets-26-blue?style=flat-square)
 ![Tabs](https://img.shields.io/badge/sandbox_tabs-11-blue?style=flat-square)
+![Mobile](https://img.shields.io/badge/PWA-installable-brightgreen?style=flat-square)
 
 ---
 
@@ -112,6 +113,19 @@
 | Страница | Файл | Описание |
 |----------|------|----------|
 | [[API-auth]] | `mvp-server/src/auth.ts` + `authApi.ts` + `web/lib/auth.ts` + `state/AuthContext.tsx` | HS256 JWT, Google verify, REST endpoints, React provider, AuthChip |
+
+### Stage 11 — Leaderboards + Profile
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-leaderboard]] | `mvp-server/src/leaderboardApi.ts` + `web/lib/leaderboard.ts` | `GET /api/leaderboard?limit&offset&minMatches` → rank-sorted users + W/L/D + verified flag |
+| [[API-userProfile]] | `mvp-server/src/userApi.ts` + `web/lib/userProfile.ts` | `GET /api/user/:id` + `/matches` — без PII (email/sub/deviceId), outcome для запрошенного user |
+
+### Stage 12 — Mobile-first interface
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-useIsMobile]] | `web/lib/useIsMobile.ts` | Reactive hook на `innerWidth ≤720` — resize + orientationchange |
 
 ---
 

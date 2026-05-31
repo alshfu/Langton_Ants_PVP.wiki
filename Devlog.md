@@ -5,6 +5,81 @@
 
 ---
 
+## Stage 12 — Mobile-first interface ✓
+**Дата:** 2026-05-31
+**Коммиты:** `03f589c6` (phase 1) · `fdaf3ba0` (phase 2-4)
+**Tests:** web 343/343 · server 191/192 (1 skipped pre-existing) · tsc clean · prod E2E 129/131
+
+Полная переделка под mobile. Playwright iPhone 14 аудит показал: MatchScreen / Menu / Leaderboard ОК, **Sandbox полностью сломан** (vertical sidebar + 340px panel не помещаются в 390px viewport), Profile overflow, touch targets <40px.
+
+### Phase 1 — viewport, layout
+
+- `index.html`: viewport `maximum-scale=1` (anti-zoom-on-input) + `viewport-fit=cover` (iPhone notch). `theme-color`, `apple-mobile-web-app-capable`. Body: `overflow-x:hidden`, `-webkit-tap-highlight-color:transparent`, `touch-action:manipulation` (убирает 300ms tap delay). `#root` — `env(safe-area-inset-*)` padding.
+- `lib/useIsMobile.ts` (new): reactive hook на `window.innerWidth ≤720`, слушает resize + orientationchange.
+- `sandbox/TabStrip.tsx`: `orientation` prop (`'vertical' | 'horizontal'`). Horizontal — top scrollable strip с borderBottom underline.
+- `SandboxScreen.tsx`: column на mobile (canvas сверху, content под ним), row на desktop. TabStrip horizontal на mobile, vertical sidebar на desktop. Tab content panel: full-width + 80px bottom padding (TransportBar не перекрывает), 340px sidebar на desktop.
+- `ProfileScreen` + `LeaderboardScreen`: padding `24px 16px` + `boxSizing:border-box`. Profile stats grid `repeat(auto-fit, minmax(140px, 1fr))` — 2×2 mobile, 1×4 desktop. Leaderboard cols `40px 1fr 64px 70px 70px` (помещается в 390px).
+- `ui/Button.tsx`: minHeight 40px (Apple guideline для touch).
+- BotInviteDialog/MenuScreen: padding/gap ужаты для коротких mobile-экранов.
+
+### Phase 2 — Sandbox polish
+
+`TransportBar`: на mobile `flexWrap`, padding 8/12, только essential controls (Play / Step / Reset / Re-roll). Скрыты speed multipliers grid, TPS slider, Reset all, seed display. Step buttons minHeight 40px. SandboxScreen top bar: на mobile back/Edit/Run только иконки, скрыты chips (tick / TPS / N · ants / lag), остаётся только status (editing/live/replay). Padding 8 vs 24. 🔊 mute 32×28 → 40×40. Edit-mode hint на mobile: 'EDIT MODE · tap to add · long-press to remove'.
+
+### Phase 3 — MatchScreen meta-info
+
+PlayingView: `useIsMobile` flag. На mobile скрыты chips 'seed:' и 'match-N...'. 'tick:' → 't:'. 'NxN square' → 'NxN'.
+
+### Phase 4 — Dialog + PWA
+
+`BotInviteDialog`: `maxHeight calc(100vh - 32px) + overflowY auto`, padding 16, gap 12 — fit на короткие mobile screens с on-screen keyboard. MatchScreen content area: overflowY auto для lobby/finished/error, hidden для playing. `public/manifest.json` + apple-touch-icon — **PWA installable** через "Add to Home Screen" (standalone display, theme color, icons).
+
+`scripts/mobile-audit.mjs` (new) — Playwright iPhone 14 аудит mobile UI для регрессионного контроля.
+
+---
+
+## Stage 11.1 — Profile page (self + others) ✓
+**Дата:** 2026-05-31
+**Коммит:** `05718420`
+**Tests:** server 191/192 (+6) · web 343/343 · tsc clean
+
+Заглушка ProfileScreen → реальный viewer профилей. Открывается из Leaderboard (клик по row) или с собственного входа.
+
+**Server:**
+- `persistence.ts`: `getMatchesByUser(userId, limit)` + `getUserRank(userId, minMatches)`. NoOp + JsonFile implementations.
+- `userApi.ts`: `GET /api/user/:id` (профиль с rank) + `GET /api/user/:id/matches` (recent). **Filtered: без email/sub/deviceId** (PII не утекает). `outcome` (won/lost/draw) посчитан для запрошенного user (территория > противника = won).
+- `server.ts`: route `/api/user/*`.
+- 6 unit-тестов (404, profile rank, no PII leak, outcome для P0/P1, limit, 405).
+
+**Client:**
+- `lib/userProfile.ts`: `fetchUserProfile` / `fetchUserMatches`. Same-origin.
+- `ProfileScreen.tsx`: переписан полностью. Mode: `?user=ID` → чужой профиль; иначе мой (если залогинен). Header с avatar + nickname + rank (#N or unranked) + verified ✓ badge. 4-tile stats grid (ELO / Matches / Wins / Win%). Recent matches table: outcome (won/lost/draw), territory %, opponent name. Click outside leaderboard back navigates to history-aware route.
+- `LeaderboardScreen.tsx`: rows clickable → push `?user=` в URL + setScreen('profile'). Hover/keyboard nav (Enter).
+
+---
+
+## Stage 11 — Leaderboards ✓
+**Дата:** 2026-05-31
+**Коммит:** `957cd58c`
+**Tests:** server 185/186 (+8) · web 343/343 · tsc clean
+
+**Server (mvp-server):**
+- `persistence.ts`: `queryLeaderboard(LeaderboardQuery)` → `User[]` sorted by rating desc → totalMatches desc. `minMatches` filter (default 1) убирает чистых guests без матчей.
+- `leaderboardApi.ts`: `GET /api/leaderboard?limit&offset&minMatches`. Возвращает items с rank, nickname, picture, rating, W/L/D, totalMatches, **verified** (true для Google users — `provider='google'`). CORS как `/api/replays`.
+- `server.ts`: route `/api/leaderboard*`.
+- 8 unit-тестов (empty, sort, minMatches filter, pagination, verified flag, 405/404).
+
+**Client (langton-arena-web):**
+- `lib/leaderboard.ts`: `fetchLeaderboard` helper. Same-origin (alshfu.com).
+- `screens/LeaderboardScreen.tsx`: table с rank / avatar / nickname / ELO / W-L-D / matches. **Gold/silver/bronze** ranks #1-3 (цветовые акценты). "(you)" подсветка для своей записи (matching `auth.user.id`). Pagination 25/page.
+- `router/Router.tsx` + `state.ts`: `'leaderboard'` ScreenId. Lazy chunk.
+- `MenuScreen`: '🏆 Leaderboard' button рядом с Sandbox/Profile.
+
+### Stage 10 baseline fix (server.test.ts → `time_expired_tie`)
+**Коммит:** `6e427fd7`. Stage 11 раздвоил win-reason на `time_expired` / `time_expired_tie` (0 captures = ничья). `match.test.ts` обновили на regex match, а `server.test.ts` остался со строгим `toBe('time_expired')` — падал, если боты к 300-му тику не успевали захватить ни одной клетки. Поправлено на `toMatch(/^time_expired/)`.
+
+---
+
 ## Stage 10 — Combined Season 1: глубокий геймплей ✓
 **Дата:** 2026-05-31
 **Коммиты:** `434a9fb4` (10.1) · `80fd29b3 / 0da757bb / e3bac28a / c96bccdb / 0e8f45f1` (10.2.x) · `08087bb0 / 333d6a20` (10.3) · `5cf154c1` (10.4)
