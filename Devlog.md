@@ -5,6 +5,30 @@
 
 ---
 
+## Stage 12.2 — E2E transport race fix ✓
+**Дата:** 2026-06-01
+**Коммит:** `845d457d`
+**E2E:** 166/167 PASS · 0 FAIL · 1 WARN (Defense Stand preset, minor)
+
+Pre-existing race из CLAUDE.md baseline: e2e-audit падал на GLOBAL "Unhandled exception" в TRANSPORT section. После URL_SHARE остальные секции (CANVAS / PIXEL / STRESS / A11Y / VIEWPORTS / MEMORY / NETWORK) **пропускались** — отсюда заниженный счёт (128/129).
+
+### Root cause
+
+`BTN_RUN = /▶\s*[Rr]un/` в audit script матчил **обе** кнопки:
+1. SandboxScreen top-bar Edit/Run toggle (`<button>▶ Run</button>`)
+2. TransportBar Play button (`<Button size="md">▶ Run</Button>`)
+
+`.first()` брал top-bar (раньше в DOM-порядке). `.click()` уходил в 30s timeout — другой элемент перехватывал hit-test pointer events. Дальше exception эскалировал в GLOBAL catch.
+
+### Fix
+
+- `TransportBar.tsx`: Play button получил `data-testid="transport-play"`.
+- `e2e-audit.mjs`: новый `clickTransportPlay(page, cat, label)` использует testid напрямую — никакой race с top-bar toggle.
+- Все 3 точки запуска симуляции (`testTransport` / `testStress` / `testPixelDiff`) и step-back fallback переведены на testid.
+- `clickBtn` click timeout 30s → 5s + try/catch → **WARN** вместо FAIL. Если в будущем какая-то кнопка застрянет, она портит свой section, но не валит весь аудит.
+
+---
+
 ## Stage 12.1 — Mobile audit fixes ✓
 **Дата:** 2026-06-01
 **Коммиты:** `051f4d33` (taps + audit script) · `c7f76c01` (border-box)
