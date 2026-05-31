@@ -5,6 +5,69 @@
 
 ---
 
+## Stage 10 — Combined Season 1: глубокий геймплей ✓
+**Дата:** 2026-05-31
+**Коммиты:** `434a9fb4` (10.1) · `80fd29b3 / 0da757bb / e3bac28a / c96bccdb / 0e8f45f1` (10.2.x) · `08087bb0 / 333d6a20` (10.3) · `5cf154c1` (10.4)
+**Tests:** core 149/149 · server 177/178 · web 343/343 · production deploy active
+
+Из MVP в **играбельную PvP-игру** с реальными решениями. Игрок выиграл 28-32% территории против тупых ботов (Stage 9.6 baseline) → теперь должен сражаться против реальной стратегии.
+
+### Stage 10.1 — Resource economy (мешок + регенерация)
+
+Старт: 10 муравьёв в pool, регенерация +1 каждые 2s, cap 20. Deploy = -1.
+HUD `ReserveBar` (pip-style + countdown). NO_RESERVE error через ghost rollback.
+Server `Match.reserveByPlayer[]` + tick-loop регенерация + race-condition refund при failed apply.
+Protocol: `reserve_update` (delta-broadcast только при изменении).
+
+### Stage 10.2 — Smart bots (heuristic-based)
+
+Сначала переделал ботов с random/frontier на heuristic decision tree (threat / mutator / expansion / random). Через 3 итерации (логи показали кучкование в углу, inf-loop на катализаторе, defensive deploys в чужой territory) пришёл к финальной архитектуре:
+
+**Stage 10.2.4 final — real lookahead AI:**
+- `pickSpreadCandidates` — anti-cluster. Score = Chebyshev dist до nearest my ant + penalty за my-density. Top = ДАЛЕКО от ants. Игрок интуитивно делает так же.
+- `scoreByLookahead` — реальная симуляция через `stepLangton`: snap → K ticks без deploy = baseline; per candidate snap → applyDeploy → K ticks → delta. Sort desc. Hard difficulty использует lookahead 8 ticks по top-10 spread candidates → pick random из top-3.
+- threat / mutator paths удалены (никогда не работали: defensive deploys были в чужой territory, mutator inf-loop на одной клетке).
+- Pacing: 1 deploy / 3 ticks (был burst+голод).
+
+Результат: бот **впервые победил** 40.1% vs 28.9% в чистом Classic vs Classic.
+
+### Stage 10.3 — Ant loadouts (4 стиля)
+
+Pre-match выбор loadout, применяется ко всем ants (стартовым и deployed):
+- 🐜 **Classic** RL HP3 — baseline (61 cells/ant)
+- 🛡 **Tank** RL HP5 — дольше живёт
+- ⚡ **Scout** LR HP1 — зеркальный path, fragile
+- 🧬 **Mutator** RLR (flower) HP3 — dense 6-fold pattern → halo trigger
+
+**Stage 10.3.1 fix**: первый Mutator был на 'RR' (uturn) — каждый ant застревал в 2×2 loop'е, 4 cells всего. Эмпирический probe всех 7 rules → переехал на 'flower'. Bot Hard теперь всегда picks Tank (counter-pick на сломанные стили был хуже).
+
+`SandboxPlayerConfig.antStyle?` — engine respects через `ANT_STYLE_PRESETS`. Server stores `room.styleByClientId` + merge в config при match_starting. Bot `chooseBotStyle(difficulty, playerStyle)`. URL `?style=` для vs-bot flow.
+
+### Stage 10.4 — Tactical events
+
+3 рандомных события за матч (warning за 5t → start → длительность → end):
+- ⛈ **Storm** (20t) — deploy запрещён
+- 🌑 **Eclipse** (30t) — rules ant'ов инвертированы (R↔L swap)
+- ⚡ **Surge** (10t) — free deploys (pool не списывается)
+
+Server scheduler в `Match.processEvents()`: первое событие на tick 50-90, потом 30-70 между событиями, no events в последние 20t. Eclipse swap'ает `ant.rule` runtime, восстанавливает на end. Surge skip'ает `reserveByPlayer[]--`.
+
+Client `TacticalEventBanner` — pulsing pill с countdown. STORM_BLOCKED error → ghost rollback.
+
+### Промежуточные milestones
+
+- **Match log download** (Stage 10.2.2) — JSON dump для post-mortem дебага: bot decisions с reason, deploys timeline, reserve history. Без него Stage 10.2.x фиксы были бы guess-work.
+- **UI fix** (10.2.4): FinishedView scoreboard метил "(you)" на победителя если бот выиграл — `result.territory` отсортирован winner-first, а `myIdx` это slot в players[]. Fix через парсинг `entry.playerId`.
+
+### Цифры
+
+- **Server**: 141 → 177 тестов (+9 reserve, +6 tactical, +6 router)
+- **Web**: 311 → 343 тестов (+12 botHeuristics, +10 antStyle, +10 auth)
+- **Core**: 138 → 149 тестов (+11 antStyles)
+- **Build size**: index ~150KB gzip, lazy SandboxScreen 95KB
+
+---
+
 ## Stage 9.7 — Переезд на apex домен alshfu.com ✓
 **Дата:** 2026-05-31
 **Tests:** server 164/165 · web 311/311 · E2E на новом URL 129/130 PASS
