@@ -8,7 +8,7 @@
 ![Stage](https://img.shields.io/badge/stage-12.2_e2e_clean-brightgreen?style=flat-square)
 ![Tests](https://img.shields.io/badge/tests-534%2F535_(web343%2Bsrv191%2F192)-brightgreen?style=flat-square)
 ![Grids](https://img.shields.io/badge/grids-square_%7C_triangle_%7C_hexagonal-blue?style=flat-square)
-![E2E](https://img.shields.io/badge/E2E_v4.0-166%2F167_PASS_0_FAIL-brightgreen?style=flat-square)
+![E2E](https://img.shields.io/badge/E2E_v4.0-172%2F173_PASS_0_FAIL-brightgreen?style=flat-square)
 ![Mobile](https://img.shields.io/badge/mobile_audit-0_overflow_0_small_taps-brightgreen?style=flat-square)
 ![Vitals](https://img.shields.io/badge/LCP-1836ms-yellow?style=flat-square)
 ![Field](https://img.shields.io/badge/max_field-1000%C3%971000-blue?style=flat-square)

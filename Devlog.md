@@ -5,10 +5,16 @@
 
 ---
 
-## Stage 12.2 — E2E transport race fix ✓
+## Stage 12.2 — E2E transport race + loadPreset fix ✓
 **Дата:** 2026-06-01
-**Коммит:** `845d457d`
-**E2E:** 166/167 PASS · 0 FAIL · 1 WARN (Defense Stand preset, minor)
+**Коммиты:** `845d457d` (transport race) · `dc7e60a5` (loadPreset)
+**E2E:** **172/173 PASS · 0 FAIL** (WARN = VITALS FCP jitter, не код)
+
+### Дополнительно: loadPreset off-screen fix
+
+После починки transport race выяснилось — карточка `Defense Stand` находится ниже сгиба в Presets tab (8-й в списке из 26). `isVisible({ timeout })` для off-screen элементов возвращает **false** (Playwright считает их невидимыми), `loadPreset` падал с WARN, DEPLOY section пропускался (-6 PASSes).
+
+Fix: `waitFor({ state: 'attached' })` для проверки existence (а не visibility), и `click()` сам делает auto-scroll into view (built-in Playwright behavior).
 
 Pre-existing race из CLAUDE.md baseline: e2e-audit падал на GLOBAL "Unhandled exception" в TRANSPORT section. После URL_SHARE остальные секции (CANVAS / PIXEL / STRESS / A11Y / VIEWPORTS / MEMORY / NETWORK) **пропускались** — отсюда заниженный счёт (128/129).
 
