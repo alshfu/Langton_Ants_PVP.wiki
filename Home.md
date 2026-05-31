@@ -107,6 +107,12 @@
 | [[API-urlShare]] | `lib/urlShare.ts` | LZ-string encode/decode + JSON download/import |
 | [[API-ReplaysTab]] | `screens/sandbox/ReplaysTab.tsx` | 🎬 Replays вкладка: record/save/play + Export/Share |
 
+### Stage 9.6 — Google OAuth + session JWT
+
+| Страница | Файл | Описание |
+|----------|------|----------|
+| [[API-auth]] | `mvp-server/src/auth.ts` + `authApi.ts` + `web/lib/auth.ts` + `state/AuthContext.tsx` | HS256 JWT, Google verify, REST endpoints, React provider, AuthChip |
+
 ---
 
 ## 📓 Журнал изменений

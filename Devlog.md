@@ -5,6 +5,69 @@
 
 ---
 
+## Stage 9.6 — Google OAuth + session JWT ✓
+**Дата:** 2026-05-31
+**Коммиты:** `e926f6c8` (feature)
+**Tests:** server 164/165 (+23 auth) · web 311/311 (+10 auth) · E2E prod 130/131 PASS
+**Deploy:** gh-pages `28977c90` · VPS active (auth disabled до GOOGLE_CLIENT_ID)
+
+### Что построили
+
+**Server (`mvp-server`):**
+- `auth.ts` — HS256 session JWT (sign/verify через `node:crypto`, timing-safe
+  compare) + `verifyGoogleIdToken` через `google-auth-library` (audience check).
+- `authApi.ts` — REST endpoints на существующем httpServer:
+  - `POST /api/auth/google {idToken, deviceId?}` → `{token, user}`
+  - `GET  /api/auth/me` (Bearer header) → `{user}`
+  - CORS preflight для cross-origin (github.io → alshfu.com).
+- `persistence.ts` — `User.googleSub/email/picture` + `upsertGoogleUser`
+  + `getUserById` + индекс `userByGoogle` (backward-compat load
+  backfill'ит индекс если db старая).
+- `router.ts` — `verifyAuthToken` helper. `join_room`/`find_match` берут
+  `userId/name` из payload если authToken валидный, иначе fallback на
+  deviceId-path.
+- Tests: 23 новых (10 helpers + 10 HTTP + 3 WS auth path).
+
+**Client (`langton-arena-web`):**
+- `lib/auth.ts` — storage (`langton.auth`), `decodeJwt` (display-only),
+  GIS script loader, `getGoogleIdToken` (popup-mode One-Tap),
+  `exchangeGoogleIdToken`, `fetchMe`.
+- `state/AuthContext.tsx` — React provider:
+  `{status: loading|guest|authenticated, user, token, signIn, signOut, refresh, available, busy, error}`.
+  Mount-time refresh через `/me`.
+- `components/AuthChip.tsx` — header chip: Sign-in button или avatar+nickname
+  с dropdown menu (ELO/W/L/D + Sign out). Скрыт если `available=false`.
+- `MatchScreen` + `MatchmakingScreen` — `authTokenRef` пробрасывает session
+  JWT в `join_room.authToken` / `find_match.authToken`.
+- Tests: 10 unit-тестов (decode, expire, storage round-trip).
+
+**Linking logic:** repeat sign-in на same `sub` возвращает того же user
+(refresh meta). Если `deviceId` уже линкован на anonymous user без googleSub —
+анонимный профиль upgraded (existing rating/wins/losses preserved).
+
+### Env vars
+
+- **VPS** `/etc/langton-arena.env`:
+  - `AUTH_JWT_SECRET=<64 hex chars>` (сгенерирован через openssl rand -hex 32)
+  - `GOOGLE_CLIENT_ID=` (пусто — нужно создать OAuth client в Google Cloud Console)
+- **Client** `VITE_GOOGLE_CLIENT_ID` — добавлен в `.env.example`.
+
+systemd unit добавил `EnvironmentFile=/etc/langton-arena.env`. Пока
+`GOOGLE_CLIENT_ID` пустой, `isAuthEnabled()=false`, `/api/auth/*` → 503,
+`AuthChip` скрыт. Включается выставлением обеих vars + redeploy веба.
+
+### Косяки
+
+- `pnpm test` (vitest) пропускает orphan files — `tsx wsAuth.test.ts` ловит
+  unused import только на `pnpm build` (tsc strict). Привычный паттерн.
+- `crypto.timingSafeEqual` падает с throw если lengths не равны — добавил
+  explicit length check перед сравнением (предотвращает информ. leak).
+- HTML override: `T.surface` нет в theme tokens — заменил на `T.bgElevated`.
+- `signIn timeout 60s` — если One-Tap не показывается (browser opt-out),
+  flow завершается reject'ом. Manual `renderButton` отложен на улучшение.
+
+---
+
 ## Stage 9.5 — Public replay browser ✓
 **Дата:** 2026-05-31
 **Коммиты:** `4b2e1a37` (feature) · `cb17863b` (alshfu.com routing) · `12348dd4` (devlog)
